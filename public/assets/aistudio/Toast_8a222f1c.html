@@ -1,0 +1,80 @@
+<!-- Toast Notification Component -->
+<style>
+    #global-toast-container {
+        position: fixed;
+        top: 25px;
+        right: 25px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        pointer-events: none;
+    }
+    .toast-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        color: #1e293b;
+        padding: 14px 24px;
+        border-radius: 18px;
+        box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.1), 0 5px 15px -5px rgba(0, 0, 0, 0.05);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 300px;
+        max-width: 450px;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        pointer-events: auto;
+        transform: translateX(120%);
+        transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    }
+    .toast-card.show { transform: translateX(0); }
+    .toast-card.success { border-left: 6px solid #10b981; }
+    .toast-card.error { border-left: 6px solid #ef4444; }
+    .toast-card.warning { border-left: 6px solid #f59e0b; }
+    .toast-card.info { border-left: 6px solid #3b82f6; }
+    
+    .toast-icon { font-size: 1.4rem; }
+    .toast-content { flex: 1; }
+    .toast-title { font-size: 0.7rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; margin-bottom: 2px; }
+    .toast-msg { font-size: 0.85rem; font-weight: 600; line-height: 1.4; }
+</style>
+
+<script>
+    window.showToast = function(message, type = 'info', duration = 4000) {
+        let container = document.getElementById('global-toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'global-toast-container';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `toast-card ${type}`;
+        
+        const icons = {
+            success: '✅',
+            error: '❌',
+            warning: '⚠️',
+            info: 'ℹ️'
+        };
+
+        toast.innerHTML = `
+            <div class="toast-icon">${icons[type] || icons.info}</div>
+            <div class="toast-content">
+                <div class="toast-title">${type}</div>
+                <div class="toast-msg">${message}</div>
+            </div>
+        `;
+
+        container.appendChild(toast);
+        
+        // Trigger animation
+        setTimeout(() => toast.classList.add('show'), 100);
+
+        // Remove toast
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 500);
+        }, duration);
+    };
+</script>

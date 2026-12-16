@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator Barcode SIAP Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library Barcode -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <!-- Library QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Libre Barcode Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+128&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Layout Area Cetak / Preview */
+        .print-area { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 10px; 
+            justify-content: center;
+            background: #e2e8f0;
+            padding: 20px;
+            border-radius: 20px;
+            min-height: 200px;
+        }
+
+        @media print {
+            .no-print { display: none; }
+            body { background: white; padding: 0; }
+            .print-area { 
+                display: block; 
+                background: transparent; 
+                padding: 0; 
+                margin: 0;
+            }
+            .barcode-card { 
+                float: left;
+                margin: 1mm;
+                border: 0.1mm solid #ccc; 
+                page-break-inside: avoid; 
+                box-shadow: none !important; 
+            }
+        }
+
+        .barcode-card {
+            background: white;
+            border: 1px solid #f1f5f9;
+            border-radius: 4px; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 2mm;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            position: relative;
+        }
+        .barcode-card svg {
+            max-width: 100%;
+            max-height: 60%;
+            width: auto;
+            height: auto;
+        }
+        .font-barcode {
+            font-family: 'Libre Barcode 128', cursive;
+        }
+        .barcode-card:hover {
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15); /* Bayangan lebih kuat saat hover */
+            transform: translateY(-2px); /* Sedikit mengangkat saat hover */
+        }
+
+        /* Ukuran Presisi */
+        .size-3x15 { width: 3cm; height: 1.5cm; }
+        .size-5x2 { width: 5cm; height: 2cm; }
+        
+        /* Pengaturan Text Berdasarkan Ukuran */
+        .size-3x15 .label-header { font-size: 4pt; }
+        .size-3x15 .barcode-name { font-size: 5pt; margin: 1mm 0; }
+        .size-3x15 .barcode-code-text { font-size: 4pt; margin-top: 0.5mm; }
+    </style>
+
+    <?!= include('Toast'); ?>
+    <script>
+        // LOGIN CHECK
+        (function() {
+            if (localStorage.getItem('isLoggedIn') !== 'true') {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('action')) {
+                    window.location.href = url.split('?')[0] + '?action=login';
+                } else {
+                    window.location.href = "login.html";
+                }
+            }
+        })();
+    </script>
+</head>
+<body class="bg-slate-100 p-6">
+
+    <div class="max-w-5xl mx-auto no-print">
+        <!-- Panel Sinkronisasi Cloud -->
+        <div class="mb-4 flex justify-start items-center">
+            <button onclick="goBackToIndex()" class="bg-white text-slate-600 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase hover:bg-slate-50 hover:scale-103 border border-slate-200 shadow-sm transition flex items-center gap-2">
+                Kembali
+            </button>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-white mb-6 flex flex-col md:flex-row gap-4 items-end">
+            <div class="flex-1 w-full">
+                <label class="block text-[10px] font-black text-slate-400 mb-1 uppercase tracking-widest">Cloud Endpoint Configuration</label>
+                <input type="password" id="scriptUrl" placeholder="https://script.google.com/macros/s/..." class="w-full px-4 py-2.5 text-xs bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 ring-blue-500 transition-all">
+            </div> 
+            <div class="flex gap-2"> 
+                <button onclick="saveSettings()" class="bg-slate-800 text-white px-5 py-2.5 rounded-xl text-[11px] font-black uppercase hover:bg-black hover:scale-103 transition">Simpan URL</button>
+                <button onclick="syncData()" class="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-[11px] font-black uppercase hover:bg-blue-700 shadow-md shadow-blue-100 transition">Tarik Data</button>
+                <button onclick="uploadToCloud()" class="bg-emerald-600 text-white px-5 py-2.5 rounded-xl text-[11px] font-black uppercase hover:bg-emerald-700 shadow-md shadow-emerald-100 transition">Simpan Cloud</button>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+            <h1 class="text-2xl font-bold text-slate-800 mb-2">Pembuat Label Barcode SIAP</h1>
+            <p class="text-slate-500 mb-6">Gunakan alat ini untuk mencetak kode barang agar bisa di-scan menggunakan Barcode Scanner pada aplikasi SIAP.</p>
+            
+            <div class="mb-6 p-4 bg-blue-50 border border-blue-100 rounded-2xl">
+                <label class="block text-sm font-bold text-blue-800 mb-1 uppercase italic">Pilih dari Master Barang:</label>
+                <div id="masterSelectionList" class="max-h-48 overflow-y-auto border border-blue-200 rounded-xl bg-white p-2 mb-2 space-y-1">
+                    <!-- Master items will be rendered here with checkboxes -->
+                    <p class="text-[10px] text-slate-400 italic p-2">Tarik data cloud untuk melihat daftar barang...</p>
+                </div>
+                <button onclick="addSelectedFromMaster()" class="w-full bg-blue-600 text-white py-2 rounded-xl text-[10px] font-black uppercase hover:bg-black transition">Tambahkan Barcode yang Dipilih</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Barang (Label)</label>
+                    <input type="text" id="itemName" value="CONTOH BARANG INVENTARIS" placeholder="Contoh: Kertas A4 80gr" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-medium">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Kode Barang (Isi Kode)</label>
+                    <input type="text" id="itemCode" value="1.1.7.01.03.01.003.0001" placeholder="Contoh: ATK-001" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Tipe Kode</label>
+                    <select id="labelType" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="barcode">Barcode (CODE128)</option>
+                        <option value="qrcode">QR Code</option>
+                        <option value="libre">Libre Barcode 128 (Font)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Ukuran Label</label>
+                    <select id="labelSize" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="size-5x2">5 x 2 cm (Standar)</option>
+                        <option value="size-3x15">3 x 1.5 cm (Kecil)</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap gap-2">
+                <button onclick="addBarcode()" class="bg-blue-600 hover:bg-blue-700 hover:scale-103 text-white px-6 py-2 rounded-lg font-bold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> Tambahkan
+                </button>
+                <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 hover:scale-103 text-white px-6 py-2 rounded-lg font-medium transition">Cetak Semua</button>
+                <button onclick="clearAll()" class="bg-red-50 hover:bg-red-100 hover:scale-103 text-red-600 px-6 py-2 rounded-lg font-medium transition">Kosongkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Area -->
+    <div class="max-w-6xl mx-auto mb-4 no-print flex items-center gap-2">
+        <div class="h-px bg-slate-300 flex-1"></div>
+        <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Preview Cetak</span>
+        <div class="h-px bg-slate-300 flex-1"></div>
+    </div>
+    <div id="printArea" class="max-w-6xl mx-auto print-area">
+        <!-- Barcode cards will appear here -->
+    </div>
+
+    <!-- Hak Cipta -->
+    <div class="mt-12 mb-6 text-center border-t border-slate-200 pt-6 no-print">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">&copy; 2026 SDN 1 CEMPAKA - LOGISTIC CORE CLOUD SYSTEM</p>
+        <p class="text-[9px] text-slate-300 mt-1 italic">Sistem Manajemen Inventaris Sekolah Terintegrasi</p>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        // Konstanta Pendukung (Sama dengan Aplikasi Utama)
+        const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+        // Fungsi navigasi kembali ke Index
+        function goBackToIndex() {
+            // Cek jika sedang berjalan di Cloud (Google Apps Script)
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('action')) {
+                url.searchParams.delete('action');
+                url.searchParams.delete('v');
+                window.location.href = url.toString();
+            } else {
+                // Navigasi manual ke file utama untuk penggunaan lokal
+                window.location.href = "SIAP SDN 1 CEMPAKA.html";
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('isLoggedIn');
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('action')) {
+                window.location.href = url.split('?')[0] + '?action=login';
+            } else {
+                window.location.href = "login.html";
+            }
+        }
+
+        // Memuat data dari Aplikasi Utama
+        function loadMasterData() {
+            let data = JSON.parse(localStorage.getItem('logistic_dataKode') || '[]');
+            data.sort((a, b) => (a.namaBarang || "").localeCompare(b.namaBarang || ""));
+
+            const list = document.getElementById('masterSelectionList');
+            if (data.length === 0) return;
+            
+            list.innerHTML = data.map(item => `
+                <label class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-lg cursor-pointer transition border border-transparent hover:border-blue-100 group">
+                    <input type="checkbox" class="master-checkbox w-4 h-4 rounded text-blue-600 focus:ring-blue-500" value="${item.kodeBarang}" data-nama="${item.namaBarang}">
+                    <div class="flex-1">
+                        <p class="text-[10px] font-bold text-slate-800 uppercase group-hover:text-blue-600 transition">${item.namaBarang}</p>
+                        <p class="text-[9px] font-mono text-slate-400">${item.kodeBarang}</p>
+                    </div>
+                </label>
+            `).join('');
+        }
+
+        function addSelectedFromMaster() {
+            const checked = document.querySelectorAll('.master-checkbox:checked');
+            if (checked.length === 0) return showToast("Pilih minimal satu barang!", "warning");
+            
+            checked.forEach(cb => {
+                addBarcode(cb.getAttribute('data-nama'), cb.value, null, null, true);
+                cb.checked = false;
+            });
+            showToast(`${checked.length} barcode berhasil ditambahkan!`, "success");
+        }
+
+        // Fungsi Generator
+        function addBarcode(passedName, passedCode, passedType, passedSize, saveToStorage = true) {
+            // Gunakan nilai dari parameter jika ada, jika tidak ambil dari input form
+            const name = passedName || document.getElementById('itemName').value;
+            const code = passedCode || document.getElementById('itemCode').value;
+            const type = passedType || document.getElementById('labelType').value;
+            const size = passedSize || document.getElementById('labelSize').value;
+
+            if (!name || !code) {
+                if(saveToStorage) showToast("Mohon isi nama dan kode barang!", "warning");
+                return;
+            }
+
+            const container = document.getElementById('printArea');
+            
+            // Buat elemen card
+            const card = document.createElement('div');
+            card.className = `barcode-card bg-white ${size}`;
+            card.dataset.type = type; // Simpan tipe untuk storage
+            card.dataset.size = size; // Simpan ukuran untuk storage
+
+            const header = document.createElement('span');
+            header.className = 'label-header text-[7px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-100 w-full text-center pb-0.5';
+            header.innerText = 'SDN 1 CEMPAKA - LOGISTIK';
+            
+            const title = document.createElement('span');
+            title.className = 'barcode-name text-[9px] font-black uppercase text-center my-1 leading-tight text-slate-800 line-clamp-1';
+            title.innerText = name;
+            
+            const codeContainer = document.createElement('div');
+            codeContainer.className = 'flex justify-center w-full flex-1 items-center overflow-hidden';
+            const codeId = "code-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+            
+            const schoolLabel = document.createElement('span');
+            schoolLabel.className = 'barcode-code barcode-code-text text-[8px] font-bold font-mono text-slate-400 mt-1 bg-slate-50 px-2 py-0.5 rounded';
+            schoolLabel.innerText = code;
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'no-print absolute top-0 right-0 bg-red-500 text-white w-4 h-4 rounded-bl flex items-center justify-center text-[10px] hover:bg-red-600 transition';
+            deleteBtn.innerText = '×';
+            deleteBtn.onclick = function() { 
+                card.remove(); 
+                saveBarcodesToLocalStorage(); // Update storage setelah dihapus
+            };
+
+            card.appendChild(header);
+            card.appendChild(title);
+            card.appendChild(codeContainer);
+            card.appendChild(schoolLabel);
+            card.appendChild(deleteBtn);
+            container.appendChild(card);
+
+            if (type === 'barcode') {
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.id = codeId;
+                codeContainer.appendChild(svg);
+
+                // Optimasi lebar batang barcode
+                let optimalWidth = 1.4;
+                if (code.length > 20) optimalWidth = 0.9; 
+                else if (code.length > 15) optimalWidth = 1.1;
+                if (size === 'size-3x15') optimalWidth = 0.8;
+
+                JsBarcode("#" + codeId, code, {
+                    format: "CODE128",
+                    width: optimalWidth, 
+                    height: size === 'size-3x15' ? 30 : 45,
+                    displayValue: false,
+                    fontSize: 10,
+                    fontOptions: "bold",
+                    margin: 10,
+                    background: "#ffffff"
+                });
+            } else if (type === 'libre') {
+                const libreSpan = document.createElement('span');
+                libreSpan.className = 'font-barcode text-6xl text-black py-2 text-center w-full';
+                libreSpan.innerText = code;
+                codeContainer.appendChild(libreSpan);
+            } else if (type === 'qrcode') {
+                const qrDiv = document.createElement('div');
+                qrDiv.id = codeId;
+                codeContainer.appendChild(qrDiv);
+                
+                new QRCode(qrDiv, {
+                    text: code,
+                    width: 80,
+                    height: 80,
+                    colorDark : "#000000",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+            }
+
+            if (saveToStorage) {
+                saveBarcodesToLocalStorage();
+            }
+
+            // Reset input
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemCode').value = '';
+            document.getElementById('itemName').focus();
+        }
+
+        function saveBarcodesToLocalStorage() {
+            const barcodeCards = document.querySelectorAll('#printArea .barcode-card');
+            const barcodes = [];
+            barcodeCards.forEach(card => {
+                const nameEl = card.querySelector('.barcode-name');
+                const codeEl = card.querySelector('.barcode-code');
+                const type = card.dataset.type || 'barcode';
+                const size = card.dataset.size || 'size-5x2';
+                if (nameEl && codeEl) {
+                    barcodes.push({ name: nameEl.innerText, code: codeEl.innerText, type: type, size: size });
+                }
+            });
+            localStorage.setItem('siap_barcodes', JSON.stringify(barcodes));
+        }
+
+        function loadBarcodesFromLocalStorage() {
+            const storedBarcodes = localStorage.getItem('siap_barcodes');
+            if (storedBarcodes) {
+                const barcodes = JSON.parse(storedBarcodes);
+                barcodes.forEach(barcode => {
+                    addBarcode(barcode.name, barcode.code, barcode.type, barcode.size, false);
+                });
+            }
+        }
+
+        // FUNGSI PEMBANTU UNTUK INTEGRITAS DATA CLOUD
+        function formatDateIndo(dateObj) {
+            if (!dateObj || dateObj === "-" || String(dateObj).toLowerCase().includes("invalid")) return "-";
+            if (typeof dateObj === 'string' && MONTHS_ID.some(m => dateObj.includes(m))) return dateObj;
+            const d = new Date(dateObj); 
+            if(isNaN(d.getTime())) return "-"; 
+            return `${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function cariKodeBarang(namaBarangCari) {
+            const dataKode = JSON.parse(localStorage.getItem('logistic_dataKode') || '[]');
+            if(!namaBarangCari) return "-";
+            const normalize = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const namaCariClean = normalize(namaBarangCari);
+            let info = dataKode.find(k => normalize(k.namaBarang) === namaCariClean);
+            if(!info) {
+                info = dataKode.find(k => {
+                    const n = normalize(k.namaBarang);
+                    return n && (namaCariClean.includes(n) || n.includes(namaCariClean));
+                });
+            }
+            return info ? info.kodeBarang : "-";
+        }
+
+        function getStokSisa(namaBarang) {
+            const dataP = JSON.parse(localStorage.getItem('logistic_dataP') || '[]');
+            const dataK = JSON.parse(localStorage.getItem('logistic_dataK') || '[]');
+            const totalIn = dataP.filter(p => p.namaBarang === namaBarang).reduce((acc, curr) => acc + (parseFloat(curr.vol) || 0), 0);
+            const totalOut = dataK.filter(k => k.namaBarang === namaBarang).reduce((acc, curr) => acc + (parseFloat(curr.vol) || 0), 0);
+            return totalIn - totalOut;
+        }
+
+        function generateDocNumber(type, targetDate, noBukti) {
+            const d = targetDate ? new Date(targetDate) : new Date();
+            const y = d.getFullYear(); const m = d.getMonth();
+            const romanMonth = ROMAN_MONTHS[m] || "I";
+            let angkaUrut = String(noBukti || 1).replace(/\D/g, '');
+            if (!angkaUrut) angkaUrut = "1"; 
+            const urutStr = angkaUrut.padStart(3, '0');
+            return `000.2.3.1/${urutStr}-${type.toUpperCase()}/SDN1CMPK/${romanMonth}/${y}`;
+        }
+
+        // CLOUD SYNC LOGIC
+        function saveSettings() {
+            const url = document.getElementById('scriptUrl').value.trim();
+            if(!url.startsWith('https://script.google.com')) return showToast("URL Apps Script tidak valid!", "error");
+            localStorage.setItem('logistic_cloud_url', url); // Simpan URL ke localStorage
+            showToast("URL Sinkronisasi Berhasil Disimpan!", "success");
+        }
+
+        async function syncData() {
+            const url = localStorage.getItem('logistic_cloud_url');
+            if(!url) return showToast('Atur URL Cloud terlebih dahulu.', 'warning');
+            if(!confirm('Tarik data akan menimpa data master lokal Anda dengan data dari Cloud. Lanjutkan?')) return; // Tetap pakai confirm untuk aksi destruktif
+
+            try {
+                showToast('Mengambil data dari Cloud...', 'info');
+                const response = await fetch(url + '?action=get');
+                const result = await response.json();
+                
+                if(result.status === 'success' && result.data) {
+                    const d = result.data;
+                    
+                    // Sinkronisasi Data Master & Transaksi
+                    if(d.p) {
+                        const cleanedP = d.p.map(item => ({ ...item, tanggalRaw: formatDateIndo(item.tanggalRaw || item.tanggal) }));
+                        localStorage.setItem('logistic_dataP', JSON.stringify(cleanedP));
+                    }
+                    if(d.k) {
+                        const cleanedK = d.k.map(item => ({ ...item, tanggalRaw: formatDateIndo(item.tanggalRaw || item.tanggal) }));
+                        localStorage.setItem('logistic_dataK', JSON.stringify(cleanedK));
+                    }
+                    if(d.kode) localStorage.setItem('logistic_dataKode', JSON.stringify(d.kode));
+                    if(d.pemohon) localStorage.setItem('logistic_pemohon_list', JSON.stringify(d.pemohon));
+                    
+                    if(d.barcodes) {
+                        localStorage.setItem('siap_barcodes', JSON.stringify(d.barcodes));
+                    }
+
+                    if(d.profil) {
+                        // Restore Logo & Profil
+                        localStorage.setItem('logo_dinas', d.profil.logo_dinas || "");
+                        localStorage.setItem('logo_sekolah', d.profil.logo_sekolah || "");
+                        
+                        const fixedProfile = {...d.profil};
+                        delete fixedProfile.logo_dinas; 
+                        delete fixedProfile.logo_sekolah; 
+                        localStorage.setItem('logistic_profile_fixed', JSON.stringify(fixedProfile));
+                    }
+                    
+                    showToast('Data berhasil diperbarui dari Cloud!', 'success');
+                    // Perbarui tampilan tanpa reload halaman (soft refresh)
+                    loadMasterData();
+                    loadBarcodesFromLocalStorage(); // Muat ulang barcode yang tersimpan
+                } else { showToast('Gagal menarik data dari Cloud: ' + result.message, 'error'); }
+            } catch(e) { showToast('Gagal menarik data: ' + e.message, 'error'); }
+        }
+
+        async function uploadToCloud() {
+            const url = localStorage.getItem('logistic_cloud_url');
+            if(!url) return showToast('Atur URL Cloud terlebih dahulu.', 'warning');
+            
+            try {
+                showToast('Memulai Sinkronisasi Ke Cloud...', 'info');
+                
+                const dataP = JSON.parse(localStorage.getItem('logistic_dataP') || '[]');
+                const dataK = JSON.parse(localStorage.getItem('logistic_dataK') || '[]');
+                const dataKode = JSON.parse(localStorage.getItem('logistic_dataKode') || '[]');
+                const daftarPemohon = JSON.parse(localStorage.getItem('logistic_pemohon_list') || '[]');
+                const profilData = JSON.parse(localStorage.getItem('logistic_profile_fixed') || '{}');
+                
+                // Tambahan metadata profil khusus generator
+                profilData.logo_dinas = localStorage.getItem('logo_dinas') || "";
+                profilData.logo_sekolah = localStorage.getItem('logo_sekolah') || "";
+
+                // Generate ulang data dokumen agar tidak kosong di Spreadsheet
+                const npbList = [], spbList = [], sppbList = [];
+                dataK.forEach((item, idx) => {
+                    const kb = cariKodeBarang(item.namaBarang);
+                    const matchP = dataP.find(p => p.namaBarang === item.namaBarang);
+                    const sisa = getStokSisa(item.namaBarang);
+                    const tgl = item.tanggalRaw ? new Date(item.tanggalRaw) : new Date();
+
+                    npbList.push({ 
+                        noBukti: item.no, noDokumen: generateDocNumber('NPB', tgl, item.no),
+                        no: idx+1, nama: item.namaBarang, vol: item.vol, sat: item.satuan, 
+                        ket: item.ket, info: matchP ? matchP.ket : "" 
+                    });
+                    spbList.push({ 
+                        noBukti: item.no, noDokumen: generateDocNumber('SPB', tgl, item.no),
+                        no: idx+1, kode: kb, nama: item.namaBarang, nusp: item.nusp || "-", 
+                        volM: item.vol, satM: item.satuan, sisa: sisa, satS: item.satuan, 
+                        volS: item.vol, satS: item.satuan, ket: item.ket, info: matchP ? matchP.ket : "" 
+                    });
+                    sppbList.push({ 
+                        noBukti: item.no, noDokumen: generateDocNumber('SPPB', tgl, item.no),
+                        no: idx+1, kode: kb, nama: item.namaBarang, spek: item.namaBarang, 
+                        vol: item.vol, sat: item.satuan, ket: item.ket 
+                    });
+                });
+
+                const payload = {
+                    action: 'backup',
+                    data: {
+                        p: dataP,
+                        k: dataK,
+                        kode: dataKode,
+                        pemohon: daftarPemohon,
+                        barcodes: JSON.parse(localStorage.getItem('siap_barcodes') || '[]'),
+                        profil: profilData,
+                        npb: npbList,
+                        spb: spbList,
+                        sppb: sppbList
+                    }
+                };
+
+                fetch(url, { 
+                    method: "POST", 
+                    mode: "no-cors", 
+                    body: JSON.stringify(payload) 
+                }).then(() => {
+                    showToast("Data berhasil disimpan ke Cloud Spreadsheet!", "success");
+                }).catch(e => {
+                    showToast('Gagal sinkronisasi: ' + e.message, "error");
+                });
+            } catch(e) { showToast('Error: ' + e.message, "error"); }
+        }
+
+        function clearAll() {
+            if(confirm("Hapus semua daftar barcode?")) { // Tetap pakai confirm untuk aksi destruktif
+                document.getElementById('printArea').innerHTML = '';
+                localStorage.removeItem('siap_barcodes'); // Hapus dari localStorage juga
+            }
+        }
+
+        // Jalankan saat load
+        window.onload = () => {
+            document.getElementById('scriptUrl').value = localStorage.getItem('logistic_cloud_url') || "";
+            loadMasterData();
+            loadBarcodesFromLocalStorage(); // Muat barcode yang tersimpan saat halaman dimuat
+        };
+    </script>
+</body>
+</html>

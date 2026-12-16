@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi Logistik - SDN 1 Cempaka</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Library Barcode -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Times+New+Roman&display=swap');
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: radial-gradient(at 0% 0%, hsla(210,100%,98%,1) 0, transparent 50%), 
+                        radial-gradient(at 50% 0%, hsla(210,100%,96%,1) 0, transparent 50%),
+                        #f8fafc; 
+            color: #1e293b; 
+        }
+        
+        .table-container { overflow-x: auto; background: white; border-radius: 16px; border: 1px solid #e2e8f0; margin-bottom: 2rem; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.75rem; min-width: 1200px; }
+        th { background-color: #f8fafc; color: #475569; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding: 12px 8px; text-align: center; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.025em; }
+        td { border-bottom: 1px solid #f1f5f9; padding: 12px 8px; color: #334155; vertical-align: middle; }
+        
+        .tab-active { background: white; color: #2563eb; font-weight: 800; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); border-radius: 12px; }
+        .tab-inactive { color: #64748b; font-weight: 600; }
+        .upload-area { border: 2px dashed #94a3b8; transition: all 0.2s ease; background: #ffffff; }
+        .upload-area:hover { border-color: #3b82f6; background-color: #eff6ff; }
+
+        /* Document Styling for Screen */
+        .a4-document { font-family: 'Times New Roman', Times, serif; background: white; width: 210mm; min-height: 297mm; margin: 0 auto 20px auto; padding: 15mm; color: black; line-height: 1.2; position: relative; box-sizing: border-box; border: 1px solid #ddd; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .kop-surat { display: flex; align-items: center; border-bottom: 4px double #888; padding-bottom: 5px; margin-bottom: 15px; width: 100%; }
+        .kop-logo-box { width: 85px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+        .kop-logo-img { max-width: 100%; max-height: 90px; object-fit: contain; }
+        .kop-text-box { flex-grow: 1; text-align: center; padding: 0 5px; }
+        
+        .kop-text-box .line1 { font-size: 14pt; margin: 0; }
+        .kop-text-box .line2 { font-size: 16pt; margin: 0; font-weight: bold; }
+        .kop-text-box .line3 { font-size: 14pt; margin: 0; font-weight: bold; }
+        .kop-text-box .line4 { font-size: 12pt; margin: 0; font-weight: bold; }
+        .kop-text-box .akreditasi { font-size: 11pt; margin: 0; font-weight: bold; font-style: italic; }
+        .kop-text-box .alamat { font-size: 9pt; margin: 2px 0 0 0; }
+        .kop-text-box .kontak { font-size: 8.5pt; margin: 0; font-style: italic; }
+
+        .doc-title { text-align: center; font-weight: bold; font-size: 12pt; margin: 15px 0 5px 0; text-transform: uppercase; }
+        .doc-subtitle { text-align: center; font-size: 11pt; margin-bottom: 15px; }
+        
+        .formal-table { width: 100%; border-collapse: collapse; margin: 10px 0; min-width: auto; }
+        .formal-table th, .formal-table td { border: 1px solid black !important; padding: 4px !important; font-size: 10pt !important; color: black !important; background: transparent !important; }
+        .formal-table th { text-align: center; font-weight: bold; vertical-align: middle; }
+        
+        .signature-section { margin-top: 40px; font-size: 11pt; width: 100%; }
+        .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: center; }
+        .sig-box { height: 85px; }
+
+        @media screen {
+            .no-screen { display: none !important; }
+        }
+
+        /* Document Styling for Print */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0cm 0; /* Margin fisik kertas */
+                margin-left: 0;
+                margin-right: 0;
+            }
+            .no-print { display: none !important; }
+            
+            body {
+                background: white !important;
+                overflow: visible !important; /* WAJIB: Agar fixed header muncul di setiap halaman */
+                padding: 1.5cm 1.5cm !important; /* Ruang untuk header (atas) dan footer (bawah) */
+                margin: 0 !important; 
+                -webkit-print-color-adjust: exact; 
+                print-color-adjust: exact; 
+                page-break-after: avoid !important; /* Mencegah halaman kosong setelah cetak */
+            }
+
+            .print-header {
+                display: block !important; /* Pastikan terlihat saat cetak */
+                position: fixed; /* Agar muncul di setiap halaman */
+                top: 0; left: 0; right: 0;
+                padding: 5mm 0;
+                margin: 0 1.5cm;
+                background-color: white;
+                z-index: 1000;
+            }
+            .print-header-content {
+                display: flex; justify-content: space-between; align-items: center;
+                border-bottom: 1px solid #eee; padding: 5mm 0 2mm 0;
+                font-size: 9pt; font-weight: 800; color: #333; text-transform: uppercase;
+            }
+
+            .print-footer {
+                display: block !important; /* Pastikan terlihat saat cetak */
+                position: fixed; /* Agar muncul di setiap halaman */
+                bottom: 0; left: 0; right: 0;
+                padding: 5mm 0;
+                margin: 0 1.5cm;
+                background-color: white;
+                z-index: 1000;
+            }
+            .print-footer-content {
+                display: flex; justify-content: space-between; align-items: center;
+                border-top: 1px solid #ddd; padding: 2mm 0;
+                font-size: 7pt; color: #999;
+            }
+
+            .a4-document { 
+                display: flex !important;
+                flex-direction: column;
+                border: none !important; 
+                margin: 0 !important; 
+                width: auto !important; 
+                height: auto !important; 
+                min-height: 0 !important;
+                padding: 0 !important; 
+                box-shadow: none !important; 
+                page-break-before: always !important; /* Memulai dokumen baru di halaman baru */
+                page-break-after: auto !important; /* Mengizinkan page break di dalam dokumen */ 
+            }
+            .a4-document:last-child { page-break-after: avoid !important; } /* Mencegah halaman kosong setelah dokumen terakhir */
+            }
+            
+            #appContainer { filter: none !important; transform: none !important; transition: none !important; }
+            
+            .kop-surat { page-break-inside: avoid; }
+            .formal-table { page-break-inside: auto; }
+            .formal-table tr { page-break-inside: avoid; page-break-after: auto; }
+
+            .signature-section { page-break-inside: avoid; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50">
+
+<script>
+    // LOGIN CHECK: Pastikan pengguna terautentikasi sebelum memuat konten
+    (function() {
+        if (localStorage.getItem('isLoggedIn') !== 'true') {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('action')) {
+                window.location.href = url.split('?')[0] + '?action=login';
+            } else {
+                window.location.href = "login.html";
+            }
+        }
+    })();
+</script>
+
+<!-- HEADER CETAK -->
+<div class="print-header no-screen">
+    <div class="print-header-content">
+        <div style="text-align: left;">
+            <span style="font-size: 7pt; font-weight: 400; text-transform: none; color: #666; display: block; margin-top: -2px;">Sistem Informasi Aplikasi Persediaan - SDN 1 CEMPAKA</span>
+        </div>
+        <div style="text-align: right; text-transform: none; font-weight: 500;">
+            <span id="printDateDisplay" style="font-size: 7.5pt; color: #444;">Dicetak: -</span>
+        </div>
+    </div>
+</div>
+
+<div class="print-footer no-screen">
+    <div class="print-footer-content">
+        <span>&copy; 2026 SDN 1 Cempaka - Logistic Core Cloud System</span>
+    </div>
+</div>
+
+<!-- HALAMAN LOGIN -->
+
+<!-- BUNGKUS APLIKASI UTAMA -->
+<div id="appContainer" class="transition-all duration-700">
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Header Utama -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-6 no-print bg-white/70 backdrop-blur-md p-6 rounded-[2rem] border border-white shadow-xl shadow-blue-900/5">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tighter">LOGISTIC <span class="text-blue-600">CORE CLOUD</span> SYSTEM</h1>
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-[0.3em] mt-0.5">SDN 1 CEMPAKA - WARUNGGUNUNG - KAB. LEBAK</p>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+                <button onclick="openDashboardTab()" class="bg-white text-blue-600 px-5 py-2.5 rounded-xl border border-blue-50 shadow-sm hover:bg-blue-50 hover:scale-103 transition text-[11px] font-black uppercase flex items-center gap-2">Kembali</button>
+                <div class="w-px h-6 bg-slate-300 mx-1 hidden md:block"></div>
+                <button onclick="syncData()" class="bg-white text-blue-600 px-5 py-2.5 rounded-xl border border-blue-50 shadow-sm hover:bg-blue-50 hover:scale-103 transition text-[11px] font-black uppercase">Tarik Data</button>
+                <button onclick="uploadToCloud()" class="bg-white text-emerald-600 px-5 py-2.5 rounded-xl border border-emerald-50 shadow-sm hover:bg-emerald-50 hover:scale-103 transition text-[11px] font-black uppercase">Simpan Cloud</button>
+                <button onclick="printDocumentWithDelay()" class="bg-red-600 text-white px-5 py-2.5 rounded-xl shadow-md hover:bg-black hover:scale-103 transition text-[11px] font-black uppercase">Cetak Laporan</button>
+            </div>
+        </div>
+
+        <!-- Panel Pengaturan -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 no-print">
+            <div class="bg-slate-100 p-4 rounded-xl border border-slate-200">
+                <label class="block text-[9px] font-black text-slate-500 mb-2 uppercase tracking-widest">Google Apps Script URL </label>
+                <div class="flex gap-2">
+                    <input type="password" id="scriptUrl" placeholder="https://script.google.com/macros/s/..." class="flex-1 px-3 py-2 text-xs border rounded-lg outline-none focus:ring-2 ring-blue-500 font-medium">
+                    <button onclick="saveSettings()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-[9px] font-black uppercase hover:bg-slate-800">Simpan URL</button>
+                </div>
+            </div>
+            <label class="upload-area flex flex-col items-center justify-center rounded-xl cursor-pointer p-4 border-2 border-dashed">
+                <span class="text-[10px] text-slate-700 font-black uppercase" id="fileNameLabel">Impor Keseluruhan Format (.xlsx)</span>
+                <input type="file" id="excelFileInput" class="hidden" accept=".xlsx, .xls, .csv" />
+            </label>
+        </div>
+
+        <!-- Navigasi Tab -->
+        <div class="flex space-x-1 bg-slate-200/40 backdrop-blur-sm p-1.5 rounded-2xl mb-8 overflow-x-auto no-print scrollbar-hide">
+            <button onclick="switchTab('penerimaan')" id="tabPenerimaan" class="px-6 py-3 text-[10px] tab-active whitespace-nowrap font-black uppercase tracking-widest transition-all hover:text-blue-600">📥 Penerimaan</button>
+            <button onclick="switchTab('pengeluaran')" id="tabPengeluaran" class="px-6 py-3 text-[10px] tab-inactive whitespace-nowrap font-bold uppercase tracking-widest hover:text-blue-600 hover:bg-white/50 rounded-xl transition-all">📤 Pengeluaran</button>
+            <button onclick="switchTab('stok')" id="tabStok" class="px-6 py-3 text-[10px] tab-inactive whitespace-nowrap font-bold uppercase tracking-widest hover:text-blue-600 hover:bg-white/50 rounded-xl transition-all">📦 Stok</button>
+            <button onclick="openBarcodeGeneratorPage()" class="px-6 py-3 text-[10px] text-purple-600 whitespace-nowrap font-black uppercase tracking-widest hover:bg-white/50 hover:scale-103 rounded-xl transition-all">🏷️ Barcode</button>
+            <button onclick="switchTab('npb')" id="tabNpb" class="px-6 py-3 text-[10px] tab-inactive whitespace-nowrap font-bold uppercase tracking-widest hover:text-blue-600 hover:bg-white/50 rounded-xl transition-all">📄 NPB</button>
+            <button onclick="switchTab('spb')" id="tabSpb" class="px-6 py-3 text-[10px] tab-inactive whitespace-nowrap font-bold uppercase tracking-widest hover:text-blue-600 hover:bg-white/50 rounded-xl transition-all">✉️ SPB</button>
+            <button onclick="switchTab('sppb')" id="tabSppb" class="px-6 py-3 text-[10px] tab-inactive whitespace-nowrap font-bold uppercase tracking-widest hover:text-blue-600 hover:bg-white/50 rounded-xl transition-all">📋 SPPB</button>
+        </div>
+
+        <!-- View Utama -->
+        <div id="main-content">
+            
+            <!-- Filter Dokumen -->
+            <div id="documentFilter" class="max-w-7xl mx-auto mb-6 bg-blue-50 p-4 rounded-xl border border-blue-100 flex flex-col md:flex-row gap-4 no-print hidden">
+                <div class="flex-1">
+                    <label class="block text-[10px] font-black text-blue-800 uppercase mb-1 italic">Pilih Nomor Bukti (No.):</label>
+                    <select id="selectNoBuktiGrup" onchange="updateDocumentGroup()" class="w-full text-xs p-2 rounded-lg border-blue-200 outline-none">
+                        <option value="">-- Pilih No. Bukti Pengeluaran --</option>
+                    </select>
+                </div>
+                <div class="flex-1">
+                    <label class="block text-[10px] font-black text-blue-800 uppercase mb-1 italic">Pilih Pemohon (Khusus Cetak):</label>
+                    <select id="selectPemohonGrup" onchange="updateDocumentGroup()" class="w-full text-xs p-2 rounded-lg border-blue-200 outline-none">
+                        <option value="">-- Pilih Nama Pemohon --</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- View Tabel Penerimaan -->
+            <div id="penerimaanView" class="no-print">
+                <!-- PANEL UNGGAH KHUSUS PENERIMAAN -->
+                <div class="bg-white p-4 rounded-xl border shadow-sm mb-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+                    <h2 class="text-sm font-black text-slate-800 uppercase italic">📥 Data Penerimaan Barang</h2>
+                    <div class="flex gap-2">
+                        <input type="file" id="excelPenerimaanInput" class="hidden" accept=".xlsx, .xls, .csv"/>
+                        <button onclick="document.getElementById('excelPenerimaanInput').click()" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-[10px] font-black uppercase hover:bg-blue-700 transition shadow flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            Unggah Excel Penerimaan
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container shadow-sm border rounded-lg">
+                    <table id="receiptTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No.</th>
+                                <th style="width: 100px;">Terima Tanggal</th>
+                                <th>Dari</th>
+                                <th>SPK/Perjanjian</th>
+                                <th>Nomor Dok.</th>
+                                <th>Tgl. Dok.</th>
+                                <th>Vol.</th>
+                                <th>Sat.</th>
+                                <th>Nama Barang</th>
+                                <th>Harga Satuan</th>
+                                <th>Jumlah Total</th>
+                                <th>Bukti</th>
+                                <th>Ket</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- View Tabel Pengeluaran -->
+            <div id="pengeluaranView" class="hidden no-print">
+                <!-- PANEL UNGGAH KHUSUS PENGELUARAN -->
+                <div class="bg-white p-4 rounded-xl border shadow-sm mb-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+                    <h2 class="text-sm font-black text-slate-800 uppercase italic">📤 Data Pengeluaran Barang</h2>
+                    <div class="flex gap-2">
+                        <button onclick="toggleFormPengeluaran()" class="bg-white text-slate-700 px-5 py-2.5 rounded-lg text-[10px] font-black uppercase border border-slate-200 hover:bg-slate-50 hover:scale-103 transition shadow-sm flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            Tambah Manual
+                        </button>
+                        <input type="file" id="excelPengeluaranInput" class="hidden" accept=".xlsx, .xls, .csv" />
+                        <button onclick="document.getElementById('excelPengeluaranInput').click()" class="bg-orange-500 text-white px-5 py-2.5 rounded-lg text-[10px] font-black uppercase hover:bg-orange-600 transition shadow flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            Unggah Excel Pengeluaran
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FORM INPUT MANUAL PENGELUARAN -->
+                <div id="formPengeluaranManual" class="bg-white p-6 rounded-2xl border-2 border-orange-100 shadow-xl mb-6 hidden no-print">
+                    <h3 class="text-xs font-black text-orange-600 uppercase italic mb-4 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        Input Pengeluaran Manual
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="relative">
+                            <label class="block text-[9px] font-black text-slate-400 uppercase mb-1">Tanggal & Nama Barang</label>
+                            <div class="flex gap-2">
+                                <input type="date" id="inputK_tgl" class="w-1/3 p-2 text-xs border rounded-xl outline-none focus:ring-2 ring-orange-400">
+                                <input type="text" id="inputK_nama" oninput="showItemSuggestions(this.value)" placeholder="Cari barang..." class="flex-1 p-2 text-xs border rounded-xl outline-none focus:ring-2 ring-orange-400 font-bold uppercase">
+                            </div>
+                            <div id="itemSuggestions" class="autocomplete-suggestions hidden"></div>
+                            <p id="stokInfo" class="text-[10px] mt-1 font-bold italic"></p>
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-black text-slate-400 uppercase mb-1">Volume Keluar & No. Bon</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="inputK_vol" placeholder="Vol" class="w-1/3 p-2 text-xs border rounded-xl outline-none focus:ring-2 ring-orange-400 font-bold font-medium">
+                                <input type="text" id="inputK_bon" placeholder="Nomor Bon" class="flex-1 p-2 text-xs border rounded-xl outline-none focus:ring-2 ring-orange-400 font-medium">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-black text-slate-400 uppercase mb-1">Keperluan / Untuk</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="inputK_untuk" placeholder="Contoh: ATK Guru" class="flex-1 p-2 text-xs border rounded-xl outline-none focus:ring-2 ring-orange-400 font-medium">
+                                <button onclick="simpanPengeluaranManual()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase hover:bg-black hover:scale-103 transition">Simpan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-container shadow-sm border rounded-lg">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No.</th>
+                                <th style="width: 100px;">Keluar Tanggal</th>
+                                <th>Nomor Bon</th>
+                                <th>Tanggal Bon</th>
+                                <th>Untuk</th>
+                                <th>Vol.</th>
+                                <th>Sat.</th>
+                                <th>Nama Barang</th>
+                                <th>Harga Satuan</th>
+                                <th>Total</th>
+                                <th>Tgl. Serah</th>
+                                <th>KET</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- View Stok -->
+            <div id="stokView" class="hidden no-print">
+                <div class="table-container shadow-sm border rounded-lg">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Kode Barang</th>
+                                <th>Nama Barang</th>
+                                <th>Satuan</th>
+                                <th>Total Masuk</th>
+                                <th class="font-bold">Total Keluar</th>
+                                <th>Sisa Stok</th>
+                                <th>Harga Satuan</th>
+                                <th>Jumlah (Nilai Aset)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- KOP TEMPLATE -->
+            <template id="kopTemplate">
+                <div class="kop-surat">
+                    <div class="kop-logo-box">
+                        <img src="" class="kop-logo-img img-logo-dinas hidden">
+                    </div>
+                    <div class="kop-text-box">
+                        <p class="line1">P E M E R I N T A H &nbsp;&nbsp; K A B U P A T E N &nbsp;&nbsp; L E B A K</p>
+                        <p class="line2">D I N A S &nbsp;&nbsp; P E N D I D I K A N</p>
+                        <p class="line3">UPTD SATUAN PENDIDIKAN SD NEGERI 1 CEMPAKA</p>
+                        <p class="line4">KECAMATAN WARUNGGUNUNG</p>
+                        <p class="akreditasi">Terakreditasi B</p>
+                        <p class="alamat">Kp. Cemplang RT 006/RW 002 Ds. Cempaka Kecamatan Warunggunung Kab. Lebak</p>
+                        <p class="kontak">NPSN: 20602495 | NSS : 101020304048 | Email: helojagoanhosting@gmail.com | Kode Pos: 42352</p>
+                    </div>
+                    <div class="kop-logo-box">
+                        <img src="" class="kop-logo-img img-logo-sekolah hidden">
+                    </div>
+                </div>
+            </template>
+
+            <!-- Container Untuk Cetakan Resmi (NPB, SPB, SPPB) -->
+            <div id="npbView" class="hidden print-container"></div>
+            <div id="spbView" class="hidden print-container"></div>
+            <div id="sppbView" class="hidden print-container"></div>
+
+        </div>
+
+        <!-- Hak Cipta -->
+        <div class="mt-12 mb-6 text-center border-t border-slate-200 pt-6 no-print">
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">&copy; 2026 SDN 1 CEMPAKA - LOGISTIC CORE CLOUD SYSTEM</p>
+            <p class="text-[9px] text-slate-300 mt-1 italic">Sistem Manajemen Inventaris Sekolah Terintegrasi</p>
+        </div>
+    </div>
+</div>
+
+    <!-- centralizing notifications -->
+    <?!= include('Toast'); ?> 
+
+<script>
+    let dataP = [], dataK = [], dataKode = [];
+    let daftarPemohon = []; 
+    const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+    function saveSettings() {
+        const url = document.getElementById('scriptUrl').value.trim(); 
+        if(!url.startsWith('https://script.google.com')) return showToast("URL Apps Script tidak valid!", "error"); 
+        localStorage.setItem('logistic_cloud_url', url); showToast("URL Berhasil Disimpan!", "success");
+    }
+
+    function openDashboardTab() {
+        const url = localStorage.getItem('logistic_cloud_url'); // Ambil URL dari localStorage
+        if (url) {
+            // If running as a web app, construct the URL for the Dashboard.html
+            // The GooleAppsScript.html uses 'action=statistik' to serve Dashboard.html
+            window.location.href = url.split('?')[0] + '?action=statistik';
+        } else {
+            // For local development, navigate directly to dashboard.html
+            window.location.href = "dashboard.html";
+        }
+    }
+
+    function openBarcodeGeneratorPage() {
+        const url = localStorage.getItem('logistic_cloud_url'); // Ambil URL dari localStorage
+        if (url) {
+            // Jika berjalan sebagai web app, gunakan parameter 'action' untuk Apps Script
+            window.location.href = url.split('?')[0] + '?action=barcodeGenerator';
+        } else {
+            // Untuk pengembangan lokal, navigasi langsung ke file HTML
+            window.location.href = "BarcodeGenerator.html";
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('isLoggedIn'); // Hapus status login
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('action')) {
+            window.location.href = url.split('?')[0] + '?action=login'; // Redirect ke halaman login Apps Script
+        } else {
+            window.location.href = "login.html"; // Redirect ke halaman login lokal
+        }
+    }
+
+    async function uploadToCloud() {
+        const url = localStorage.getItem('logistic_cloud_url'); // Ambil URL dari localStorage
+        if(!url) return showToast('Atur URL Cloud di tab Pengaturan terlebih dahulu.', 'warning');
+        
+        try {
+            showToast('Memulai sinkronisasi ke Cloud...', 'info');
+            
+            // Menyiapkan data dokumen otomatis
+            const npbList = [], spbList = [], sppbList = [];
+            dataK.forEach((item, idx) => {
+                const kb = cariKodeBarang(item.namaBarang);
+                const matchP = dataP.find(p => p.namaBarang === item.namaBarang);
+                const sisa = getStokSisa(item.namaBarang);
+                const tgl = item.tanggalRaw ? new Date(item.tanggalRaw) : new Date();
+
+                npbList.push({ 
+                    noBukti: item.no, 
+                    noDokumen: generateDocNumber('NPB', tgl, item.no),
+                    no: idx+1, 
+                    nama: item.namaBarang, 
+                    vol: item.vol, 
+                    sat: item.satuan, 
+                    ket: item.ket, 
+                    info: matchP ? matchP.ket : "" 
+                });
+                spbList.push({ 
+                    noBukti: item.no, 
+                    noDokumen: generateDocNumber('SPB', tgl, item.no),
+                    no: idx+1, 
+                    kode: kb, 
+                    nama: item.namaBarang, 
+                    nusp: item.nusp || "-", 
+                    volM: item.vol, satM: item.satuan, sisa: sisa, satS: item.satuan, 
+                    volS: item.vol, satS: item.satuan, ket: item.ket, info: matchP ? matchP.ket : "" 
+                });
+                sppbList.push({ 
+                    noBukti: item.no, 
+                    noDokumen: generateDocNumber('SPPB', tgl, item.no),
+                    no: idx+1, 
+                    kode: kb, 
+                    nama: item.namaBarang, 
+                    spek: item.namaBarang, 
+                    vol: item.vol, 
+                    sat: item.satuan, 
+                    ket: item.ket 
+                });
+            });
+
+            // Sertakan data logo ke dalam objek profil sebelum diupload
+            const profilData = JSON.parse(localStorage.getItem('logistic_profile_fixed') || '{}');
+            profilData.logo_dinas = localStorage.getItem('logo_dinas') || "";
+            profilData.logo_sekolah = localStorage.getItem('logo_sekolah') || "";
+            profilData.last_sync_user = localStorage.getItem('username') || "System";
+            profilData.last_sync_time = new Date().toISOString();
+
+            const payload = {
+                action: 'backup',
+                data: {
+                    p: dataP.map(item => ({ ...item, tanggalRaw: formatDateIndo(item.tanggalRaw) })),
+                    k: dataK.map(item => ({ ...item, tanggalRaw: formatDateIndo(item.tanggalRaw) })),
+                    kode: dataKode,
+                    pemohon: daftarPemohon,
+                    barcodes: JSON.parse(localStorage.getItem('siap_barcodes') || '[]'),
+                    profil: profilData,
+                    npb: npbList,
+                    spb: spbList,
+                    sppb: sppbList
+                }
+            };
+            
+            fetch(url, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify(payload)
+            }).then(response => {
+                showToast("Data berhasil dikirim ke Cloud Spreadsheet!", "success");
+            }).catch(e => {
+                showToast('Gagal Sinkronisasi: ' + e.message, "error");
+            });
+            
+        } catch(e) {
+            showToast('Sistem Error: ' + e.message, "error");
+        }
+    }
+
+    async function syncData() {
+        const url = localStorage.getItem('logistic_cloud_url');
+        if(!url) return showToast('Atur URL Cloud di tab Pengaturan terlebih dahulu.', "warning");
+        
+        if(!confirm('Ini akan menimpa data lokal Anda dengan data dari Cloud. Lanjutkan?')) return;
+
+        try {
+            showToast('Menghubungkan ke Cloud...', 'info');
+            const response = await fetch(url + '?action=get');
+            const result = await response.json();
+            
+            if(result.status === 'success' && result.data) {
+                const d = result.data;
+                if(d.p) { 
+                    dataP = d.p.map(item => {
+                        // Bersihkan string tanggal dari komponen waktu ISO jika masih ada
+                        const cleanRaw = item.tanggalRaw ? String(item.tanggalRaw).split('T')[0] : "";
+                        return { 
+                            ...item, 
+                            tanggalRaw: formatDateIndo(cleanRaw),
+                            tanggal: formatDateIndo(item.tanggal || cleanRaw),
+                            tglBon: formatDateIndo(item.tglBon),
+                            tglDok: formatDateIndo(item.tglDok)
+                        };
+                    });
+                    localStorage.setItem('logistic_dataP', JSON.stringify(dataP)); 
+                }
+                if(d.k) { 
+                    dataK = d.k.map(item => {
+                        const cleanRaw = item.tanggalRaw ? String(item.tanggalRaw).split('T')[0] : "";
+                        return { 
+                            ...item, 
+                            tanggalRaw: formatDateIndo(cleanRaw),
+                            tanggal: formatDateIndo(item.tanggal || cleanRaw),
+                            tglBon: formatDateIndo(item.tglBon),
+                            tglSerah: formatDateIndo(item.tglSerah)
+                        };
+                    });
+                    localStorage.setItem('logistic_dataK', JSON.stringify(dataK)); 
+                }
+                if(d.kode) { dataKode = d.kode; localStorage.setItem('logistic_dataKode', JSON.stringify(dataKode)); }
+                
+                if(d.pemohon) { 
+                    // Pastikan ID diubah menjadi integer agar perhitungan ID otomatis berikutnya lancar
+                    const cloudPemohon = d.pemohon.map(p => ({ ...p, id: parseInt(p.id) || 0 }));
+                    if (cloudPemohon.length > 0) {
+                        daftarPemohon = cloudPemohon;
+                        localStorage.setItem('logistic_pemohon_list', JSON.stringify(daftarPemohon)); 
+                    } else {
+                        console.log('Data pemohon di Cloud kosong, data lokal dipertahankan.');
+                    }
+                }
+                
+                if(d.barcodes) {
+                    localStorage.setItem('siap_barcodes', JSON.stringify(d.barcodes));
+                }
+                
+                if(d.profil) { 
+                    // Kembalikan logo ke kunci localStorage masing-masing
+                    localStorage.setItem('logo_dinas', d.profil.logo_dinas || "");
+                    localStorage.setItem('logo_sekolah', d.profil.logo_sekolah || "");
+                    
+                    // Simpan data pejabat tanpa mencampur dengan data logo di dalam objek profile_fixed
+                    const fixedProfile = {...d.profil};
+                    delete fixedProfile.logo_dinas;
+                    delete fixedProfile.logo_sekolah;
+                    localStorage.setItem('logistic_profile_fixed', JSON.stringify(fixedProfile)); 
+                }
+                
+                showToast('Data lokal berhasil diperbarui dari Cloud!', "success");
+                
+                // Lakukan pembaruan UI secara manual (Soft Refresh) daripada memuat ulang halaman
+                renderAll(); // Memastikan tabel diisi ulang
+                updateNoBuktiDropdown();
+                // renderPemohonList(); // Tidak diperlukan di halaman ini
+                updateAllDropdowns();
+                loadLogos();
+                applyFixedProfile();
+            }
+        } catch(e) { // Tangani error dari fetch atau JSON parsing
+            showToast('Gagal mengambil data dari Cloud: ' + e.message, "error");
+        }
+    }
+
+    // PROFILE & LOGO LOGIC
+    function handleLogoUpload(input, type) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas'); const MAX_WIDTH = 120; 
+                const scale = MAX_WIDTH / img.width; canvas.width = MAX_WIDTH; canvas.height = img.height * scale;
+                const ctx = canvas.getContext('2d'); 
+                ctx.clearRect(0, 0, canvas.width, canvas.height); // Memastikan kanvas bersih/transparan
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height); 
+                const base64 = canvas.toDataURL('image/png'); // Format PNG murni untuk transparansi
+                if (type === 'dinas') localStorage.setItem('logo_dinas', base64);
+                else localStorage.setItem('logo_sekolah', base64);
+                loadLogos();
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function saveLogos() {
+        showToast("Logo Instansi Berhasil Disimpan!", "success");
+    }
+
+    function loadLogos() {
+        const ld = localStorage.getItem('logo_dinas'); const ls = localStorage.getItem('logo_sekolah');
+        document.querySelectorAll('.img-logo-dinas').forEach(img => {
+            if (ld) { img.src = ld; img.classList.remove('hidden'); } 
+            else { img.classList.add('hidden'); }
+        });
+        document.querySelectorAll('.img-logo-sekolah').forEach(img => {
+            if (ls) { img.src = ls; img.classList.remove('hidden'); } 
+            else { img.classList.add('hidden'); }
+        });
+    }
+
+    function injectKop() {
+        const template = document.getElementById('kopTemplate').content;
+        document.querySelectorAll('.kop-placeholder').forEach(div => {
+            div.innerHTML = ""; div.appendChild(template.cloneNode(true));
+        });
+        loadLogos();
+    }
+
+    function saveFixedProfile() {
+        const p = {
+            kepsekNama: document.getElementById('profKepsekNama').value, kepsekNip: document.getElementById('profKepsekNip').value,
+            pengurusNama: document.getElementById('profPengurusNama').value, pengurusNip: document.getElementById('profPengurusNip').value
+        };
+        localStorage.setItem('logistic_profile_fixed', JSON.stringify(p)); //
+        applyFixedProfile(); showToast("Data Pejabat Berhasil Disimpan!", "success");
+    }
+
+    function applyFixedProfile() {
+        const p = JSON.parse(localStorage.getItem('logistic_profile_fixed') || '{}');
+
+        // Mengisi otomatis kolom input di tab Profil
+        if (document.getElementById('profKepsekNama')) document.getElementById('profKepsekNama').value = p.kepsekNama || "";
+        if (document.getElementById('profKepsekNip')) document.getElementById('profKepsekNip').value = p.kepsekNip || "";
+        if (document.getElementById('profPengurusNama')) document.getElementById('profPengurusNama').value = p.pengurusNama || "";
+        if (document.getElementById('profPengurusNip')) document.getElementById('profPengurusNip').value = p.pengurusNip || "";
+
+        document.querySelectorAll('.sig-kepsek-nama').forEach(el => el.innerText = p.kepsekNama || "(..........................................)");
+        document.querySelectorAll('.sig-kepsek-nip').forEach(el => el.innerText = p.kepsekNip || "..........................................");
+        document.querySelectorAll('.sig-pengurus-nama').forEach(el => el.innerText = p.pengurusNama || "(..........................................)");
+        document.querySelectorAll('.sig-pengurus-nip').forEach(el => el.innerText = p.pengurusNip || "..........................................");
+    }
+
+    function addPemohon() {
+        const nama = document.getElementById('newPemohonNama').value.trim();
+        const nip = document.getElementById('newPemohonNip').value.trim();
+        if(!nama) return showToast("Nama tidak boleh kosong!", "warning");
+        showToast("Nama tidak boleh kosong!", "warning"); // Changed alert to showToast
+        // Mencari angka ID tertinggi dan menambah 1
+        const nextId = daftarPemohon.length > 0 ? Math.max(...daftarPemohon.map(p => Number(p.id) || 0)) + 1 : 1;
+        
+        daftarPemohon.push({ id: nextId, nama, nip });
+        localStorage.setItem('logistic_pemohon_list', JSON.stringify(daftarPemohon));
+        document.getElementById('newPemohonNama').value = ""; document.getElementById('newPemohonNip').value = "";
+        renderPemohonList(); updateAllDropdowns();
+    }
+
+    function savePemohonList() {
+        localStorage.setItem('logistic_pemohon_list', JSON.stringify(daftarPemohon)); // Simpan ke localStorage
+        showToast("Daftar Pemohon Berhasil Disimpan!", "success");
+    }
+
+    function removePemohon(id) {
+        daftarPemohon = daftarPemohon.filter(p => p.id !== id);
+        localStorage.setItem('logistic_pemohon_list', JSON.stringify(daftarPemohon));
+        renderPemohonList(); updateAllDropdowns();
+    }
+
+    function renderPemohonList() {
+        document.getElementById('pemohonListContainer').innerHTML = daftarPemohon.map(p => `
+            <div class="flex items-center justify-between bg-white p-2 rounded border text-[10px]">
+                <div class="flex gap-2 items-center">
+                    <span class="bg-slate-100 px-1.5 py-0.5 rounded text-[8px] font-bold text-slate-400">ID:${p.id}</span>
+                    <div><span class="font-black text-slate-800 italic uppercase">${p.nama}</span><span class="text-slate-500 block text-[9px]">${p.nip || '-'}</span></div>
+                </div>
+                <button onclick="removePemohon(${p.id})" class="text-red-400 font-bold px-2 hover:bg-red-50 rounded">X</button>
+            </div>
+        `).join('');
+    }
+
+    function showItemSuggestions(val) {
+        const container = document.getElementById('itemSuggestions');
+        if (!val) {
+            container.classList.add('hidden');
+            return;
+        }
+        const items = [...new Set(dataP.map(p => p.namaBarang))].sort();
+        const filtered = items.filter(name => name.toLowerCase().includes(val.toLowerCase()));
+        
+        if (filtered.length > 0) {
+            container.innerHTML = filtered.map(name => {
+                const sisa = getStokSisa(name);
+                const colorClass = sisa <= 5 ? 'text-red-500' : 'text-blue-600';
+                return `<div class="suggestion-item flex justify-between items-center" onclick="selectItemSuggestion('${name}')">
+                            <span class="font-bold uppercase">${name}</span>
+                            <span class="${colorClass} text-[9px] font-black">Stok: ${sisa}</span>
+                        </div>`;
+            }).join('');
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+        }
+    }
+
+    function selectItemSuggestion(name) {
+        document.getElementById('inputK_nama').value = name;
+        document.getElementById('itemSuggestions').classList.add('hidden');
+        updateStokInfo();
+    }
+
+    function updateAllDropdowns() {
+        const pemohonOptions = `<option value="">-- Pilih Nama Pemohon --</option>` + 
+                             daftarPemohon.map(p => `<option value="${p.id}">${p.nama} ${p.nip ? `(${p.nip})` : ''}</option>`).join('');
+        
+        const selectPemohonGrup = document.getElementById('selectPemohonGrup');
+        if (selectPemohonGrup) selectPemohonGrup.innerHTML = pemohonOptions;
+    }
+
+    function toggleFormPengeluaran() {
+        const f = document.getElementById('formPengeluaranManual');
+        f.classList.toggle('hidden');
+        if(!f.classList.contains('hidden')) {
+            updateAllDropdowns();
+            document.getElementById('inputK_tgl').value = formatDateISO(new Date());
+        }
+    }
+
+    function updateStokInfo() {
+        const nama = document.getElementById('inputK_nama').value;
+        const info = document.getElementById('stokInfo');
+        if(!nama) { info.innerText = ""; return; }
+        const sisa = getStokSisa(nama);
+        info.innerText = "Persediaan Tersedia: " + sisa;
+        info.className = sisa > 0 ? "text-[10px] mt-1 font-bold italic text-blue-600" : "text-[10px] mt-1 font-bold italic text-red-600";
+    }
+
+    function simpanPengeluaranManual() {
+        const tgl = document.getElementById('inputK_tgl').value;
+        const nama = document.getElementById('inputK_nama').value;
+        const vol = parseFloat(document.getElementById('inputK_vol').value) || 0;
+        const bon = document.getElementById('inputK_bon').value || "-";
+        const untuk = document.getElementById('inputK_untuk').value || "-";
+        
+        if(!tgl || !nama || vol <= 0) return showToast("Mohon lengkapi data Tanggal, Barang, dan Volume!", "warning");
+        
+        // VALIDASI UTAMA: Sisa Stok
+        const sisa = getStokSisa(nama);
+        if(vol > sisa) {
+            return showToast(`PERINGATAN: Stok tidak mencukupi!\nJumlah keluar (${vol}) lebih besar dari sisa stok (${sisa}).`, "error");
+        }
+        
+        const matchP = dataP.filter(p => p.namaBarang === nama).slice(-1)[0];
+        const newEntry = {
+            no: dataK.length > 0 ? (Math.max(...dataK.map(k => parseInt(k.no) || 0)) + 1) : 1,
+            tanggalRaw: tgl,
+            tanggal: formatDateIndo(tgl),
+            nomorBon: bon,
+            tglBon: formatDateIndo(tgl),
+            untuk: untuk,
+            vol: vol,
+            satuan: matchP ? matchP.satuan : "-",
+            namaBarang: nama,
+            hargaSatuan: matchP ? (parseFloat(matchP.hargaSatuan) || 0) : 0,
+            total: vol * (matchP ? (parseFloat(matchP.hargaSatuan) || 0) : 0),
+            tglSerah: formatDateIndo(tgl),
+            ket: "-"
+        };
+
+        dataK.push(newEntry);
+        localStorage.setItem('logistic_dataK', JSON.stringify(dataK));
+        renderAll();
+        updateNoBuktiDropdown();
+        toggleFormPengeluaran();
+        
+        // Reset fields
+        document.getElementById('inputK_vol').value = "";
+        document.getElementById('inputK_bon').value = "";
+        document.getElementById('inputK_untuk').value = "";
+        
+        showToast("Data pengeluaran berhasil disimpan.", "success");
+    }
+
+    function applySelectedPemohon(id) { // Fungsi ini akan dipanggil dari renderFormalDocs
+        if(!id) {
+            document.querySelectorAll('.sig-pemohon-nama').forEach(el => el.innerText = "(..........................................)");
+            document.querySelectorAll('.sig-pemohon-nip').forEach(el => el.innerText = "..........................................");
+            return;
+        }
+        const p = daftarPemohon.find(x => String(x.id) === String(id));
+        if(p) {
+            document.querySelectorAll('.sig-pemohon-nama').forEach(el => el.innerText = p.nama);
+            document.querySelectorAll('.sig-pemohon-nip').forEach(el => el.innerText = p.nip || "..........................................");
+        }
+    }
+
+    // UTILS
+    function cariKodeBarang(namaBarangCari) {
+        if(!namaBarangCari) return "-";
+        
+        const normalize = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const namaCariClean = normalize(namaBarangCari);
+        
+        let info = dataKode.find(k => normalize(k.namaBarang) === namaCariClean);
+        
+        if(!info) {
+            info = dataKode.find(k => {
+                const n = normalize(k.namaBarang);
+                return n && (namaCariClean.includes(n) || n.includes(namaCariClean));
+            });
+        }
+        return info ? info.kodeBarang : "-";
+    }
+
+    function excelDateToDate(serial) {
+        if (!serial) return null;
+        if (serial instanceof Date) return serial;
+        if (!isNaN(serial)) return new Date(Math.round((serial - 25569) * 86400 * 1000));
+        return new Date(serial); 
+    }
+
+    function formatDateIndo(dateObj) {
+        if (!dateObj || dateObj === "-" || String(dateObj).toLowerCase().includes("invalid")) return "-";
+        // Jika input sudah mengandung nama bulan Indonesia, anggap sudah terformat
+        if (typeof dateObj === 'string' && MONTHS_ID.some(m => dateObj.includes(m))) return dateObj;
+        
+        const d = new Date(dateObj); 
+        if(isNaN(d.getTime())) return "-"; 
+        return `${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function formatDateISO(dateObj) {
+        if (!dateObj) return "";
+        const d = new Date(dateObj);
+        if (isNaN(d.getTime())) return "";
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0');
+    }
+
+    function generateDocNumber(type, targetDate, noBukti) {
+        const d = targetDate ? new Date(targetDate) : new Date();
+        const y = d.getFullYear(); const m = d.getMonth();
+        const romanMonth = ROMAN_MONTHS[m] || "I";
+        
+        let angkaUrut = String(noBukti || 1).replace(/\D/g, '');
+        if (!angkaUrut) angkaUrut = "1"; 
+        const urutStr = angkaUrut.padStart(3, '0');
+        
+        let prefix = "000.2.3.1", code = type.toUpperCase();
+        return `${prefix}/${urutStr}-${code}/SDN1CMPK/${romanMonth}/${y}`;
+    }
+
+    function getStokSisa(namaBarang) {
+        const totalIn = dataP.filter(p => p.namaBarang === namaBarang).reduce((acc, curr) => acc + (parseFloat(curr.vol) || 0), 0);
+        const totalOut = dataK.filter(k => k.namaBarang === namaBarang).reduce((acc, curr) => acc + (parseFloat(curr.vol) || 0), 0);
+        return totalIn - totalOut;
+    }
+
+    function printDocumentWithDelay() {
+        // Update Tanggal Cetak Otomatis
+        const now = new Date();
+        const displayEl = document.getElementById('printDateDisplay');
+        if (displayEl) {
+            const timeStr = String(now.getHours()).padStart(2, '0') + ":" + String(now.getMinutes()).padStart(2, '0');
+            displayEl.innerText = "Dicetak: " + formatDateIndo(now) + " Pukul " + timeStr + " WIB";
+        }
+
+        // Pastikan logo dimuat ulang sebelum mencetak
+        loadLogos(); 
+        // Beri sedikit jeda agar browser punya waktu merender semua konten dan gambar
+        setTimeout(() => window.print(), 300); // Jeda 300ms
+    }
+
+    // =========================================================================
+    // UPLOAD EXCEL HANDLER
+    // =========================================================================
+    function attachSpecificExcelHandler(inputId, type) {
+        const fileInput = document.getElementById(inputId);
+        if(!fileInput) return;
+        
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]]; 
+                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                    
+                    let newData = [];
+                    let lastNo="", lastTglRaw=null, lastDari="", lastUntuk="", lastNoDok="";
+
+                    rows.forEach((r, idx) => {
+                        if(!r || r.length === 0) return;
+                        
+                        if (type === 'P') {
+                            let namaB = r[8] || r[4]; 
+                            
+                            if(namaB && typeof namaB === 'string' && !namaB.toLowerCase().includes("nama")) {
+                                let isFormal = !!r[8];
+                                
+                                let rawCandidate = excelDateToDate(isFormal ? r[1] : r[0]);
+                                if(rawCandidate && !isNaN(new Date(rawCandidate).getTime())) lastTglRaw = rawCandidate;
+                                
+                                let currentDari = isFormal ? r[2] : r[2];
+                                if(currentDari && String(currentDari).trim() !== "") lastDari = currentDari;
+
+                                let currentNoDok = isFormal ? r[4] : r[1];
+                                if(currentNoDok && String(currentNoDok).trim() !== "") lastNoDok = currentNoDok;
+
+                                if(r[0] && String(r[0]).trim() !== "") lastNo = r[0];
+
+                                let vol = parseFloat(isFormal ? r[6] : r[6]) || 0;
+                                let hrg = parseFloat(isFormal ? r[9] : r[7]) || 0;
+                                
+                                if(vol > 0 && namaB.toLowerCase().trim() !== 'jumlah') {
+                                    newData.push({
+                                        no: lastNo,
+                                        tanggalRaw: formatDateIndo(lastTglRaw),
+                                        tanggal: formatDateIndo(lastTglRaw),
+                                        dari: lastDari || "-",
+                                        spk: isFormal ? (r[3] || "-") : "-",
+                                        nomorDok: lastNoDok || "-",
+                                        tglDok: isFormal ? (formatDateIndo(excelDateToDate(r[5])) || "-") : "-",
+                                        vol: vol,
+                                        satuan: (isFormal ? r[7] : "-") || "-",
+                                        namaBarang: namaB,
+                                        hargaSatuan: hrg,
+                                        total: vol * hrg,
+                                        bukti: isFormal ? (r[11] || "-") : "-",
+                                        ket: isFormal ? (r[12] || "-") : "-"
+                                    });
+                                }
+                            }
+                        } else if (type === 'K') {
+                            let namaB = r[7] || r[4]; 
+                            if(namaB && typeof namaB === 'string' && !namaB.toLowerCase().includes("nama")) {
+                                let isFormal = !!r[7];
+                                
+                                let rawCandidate = excelDateToDate(isFormal ? r[1] : r[0]);
+                                if(rawCandidate && !isNaN(new Date(rawCandidate).getTime())) lastTglRaw = rawCandidate;
+                                
+                                let currentUntuk = isFormal ? r[4] : r[2];
+                                if(currentUntuk && String(currentUntuk).trim() !== "") lastUntuk = currentUntuk;
+
+                                let currentNoDok = isFormal ? r[2] : r[1];
+                                if(currentNoDok && String(currentNoDok).trim() !== "") lastNoDok = currentNoDok;
+
+                                if(r[0] && String(r[0]).trim() !== "") lastNo = r[0];
+
+                                let vol = parseFloat(isFormal ? r[5] : r[6]) || 0;
+                                let hrg = parseFloat(isFormal ? r[8] : r[7]) || 0;
+                                
+                                if(vol > 0 && namaB.toLowerCase().trim() !== 'jumlah') {
+                                    newData.push({
+                                        no: lastNo,
+                                        tanggalRaw: formatDateIndo(lastTglRaw),
+                                        tanggal: formatDateIndo(lastTglRaw),
+                                        nomorBon: lastNoDok || "-",
+                                        tglBon: isFormal ? (formatDateIndo(excelDateToDate(r[3])) || "-") : "-",
+                                        untuk: lastUntuk || "-",
+                                        vol: vol,
+                                        satuan: (isFormal ? r[6] : "-") || "-",
+                                        namaBarang: namaB,
+                                        hargaSatuan: hrg,
+                                        total: vol * hrg,
+                                        tglSerah: isFormal ? (formatDateIndo(excelDateToDate(r[10])) || formatDateIndo(lastTglRaw)) : formatDateIndo(lastTglRaw),
+                                        ket: (isFormal ? r[11] : "-") || "-"
+                                    });
+                                }
+                            }
+                        }
+                    });
+
+                    if(newData.length > 0) {
+                        let isAppend = confirm("Berhasil mengenali " + newData.length + " baris item belanja.\n\nKlik [OK] untuk MENAMBAHKAN baris-baris ini ke tabel yang sudah ada di bawah.\n\nKlik [BATAL] jika ingin MENGHAPUS SEMUA DATA LAMA dan menggantinya dengan yang baru ini.");
+                        
+                        if(type === 'P') {
+                            dataP = isAppend ? dataP.concat(newData) : newData;
+                            localStorage.setItem('logistic_dataP', JSON.stringify(dataP));
+                            showToast("Buku Penerimaan berhasil diperbarui!", "success");
+                        } else {
+                            dataK = isAppend ? dataK.concat(newData) : newData;
+                            localStorage.setItem('logistic_dataK', JSON.stringify(dataK));
+                            showToast("Buku Pengeluaran berhasil diperbarui!", "success");
+                        }
+                        renderAll(); updateDashboard(); updateNoBuktiDropdown();
+                    } else {
+                        showToast("Gagal menarik data! Sistem tidak menemukan baris yang memiliki 'Nama Barang' dan 'Volume' yang valid pada file yang Anda unggah.", "error");
+                    }
+                } catch (err) { showToast("Sistem mendeteksi error saat membaca baris di dalam file excel tersebut: " + err.message, "error"); console.error(err); }
+                e.target.value = ""; 
+            };
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { //
+        attachSpecificExcelHandler('excelPenerimaanInput', 'P'); //
+        attachSpecificExcelHandler('excelPengeluaranInput', 'K'); //
+
+        const fileInput = document.getElementById('excelFileInput');
+        if(fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0]; if(!file) return;
+                document.getElementById('fileNameLabel').innerText = file.name;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                        let isP = false, isK = false, isKB = false;
+                        let newP = [], newK = [], newKB = [];
+
+                        wb.SheetNames.forEach(sheetName => {
+                            const sheet = wb.Sheets[sheetName];
+                            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                            if(rows.length === 0) return;
+
+                            let sheetType = ""; const sName = sheetName.toUpperCase();
+                            if(sName.includes("TERIMA") || sName.includes("MASUK")) sheetType = "P";
+                            else if(sName.includes("KELUAR")) sheetType = "K";
+                            else if(sName.includes("KODE") || sName.includes("MASTER")) sheetType = "KB";
+
+                            if(!sheetType) {
+                                for(let i=0; i<Math.min(rows.length, 10); i++) {
+                                    const rowStr = (rows[i]||[]).join("").toUpperCase();
+                                    if(rowStr.includes("PENERIMAAN")) { sheetType = "P"; break; }
+                                    if(rowStr.includes("PENGELUARAN")) { sheetType = "K"; break; }
+                                    if(rowStr.includes("KODE BARANG") || (rowStr.includes("KODE") && rowStr.includes("NAMA BARANG"))) { sheetType = "KB"; break; }
+                                }
+                            }
+
+                            let lastNo="", lastTglRaw=null, lastDari="", lastUntuk="", lastNoDok="";
+                            
+                            rows.forEach((r, idx) => {
+                                if(!r || r.length === 0) return;
+
+                                if(sheetType === "P") {
+                                    let namaB = r[8] || r[4];
+                                    if(namaB && typeof namaB === 'string' && !namaB.toLowerCase().includes("nama")) {
+                                        let isFormal = !!r[8];
+                                        
+                                        let rawCandidate = excelDateToDate(isFormal ? r[1] : r[0]);
+                                        if(rawCandidate && !isNaN(new Date(rawCandidate).getTime())) lastTglRaw = rawCandidate;
+                                        
+                                        let currentDari = isFormal ? r[2] : r[2];
+                                        if(currentDari && String(currentDari).trim() !== "") lastDari = currentDari;
+
+                                        let currentNoDok = isFormal ? r[4] : r[1];
+                                        if(currentNoDok && String(currentNoDok).trim() !== "") lastNoDok = currentNoDok;
+
+                                        if(r[0] && String(r[0]).trim() !== "") lastNo = r[0];
+
+                                        let vol = parseFloat(isFormal ? r[6] : r[6]) || 0;
+                                        let hrg = parseFloat(isFormal ? r[9] : r[7]) || 0;
+                                        
+                                        if(vol > 0 && namaB.toLowerCase().trim() !== 'jumlah') {
+                                            newP.push({ 
+                                                no: lastNo, 
+                                                tanggalRaw: formatDateIndo(lastTglRaw), 
+                                                tanggal: formatDateIndo(lastTglRaw), 
+                                                dari: lastDari || "-", 
+                                                spk: isFormal ? (r[3] || "-") : "-", 
+                                                nomorDok: lastNoDok || "-", 
+                                                tglDok: isFormal ? (formatDateIndo(excelDateToDate(r[5])) || "-") : "-", 
+                                                vol: vol, 
+                                                satuan: (isFormal ? r[7] : "-") || "-", 
+                                                namaBarang: namaB, 
+                                                hargaSatuan: hrg, 
+                                                total: vol * hrg, 
+                                                bukti: isFormal ? (r[11] || "-") : "-", 
+                                                ket: isFormal ? (r[12] || "-") : "-" 
+                                            });
+                                        }
+                                    }
+                                } else if(sheetType === "K") {
+                                    let namaB = r[7] || r[4];
+                                    if(namaB && typeof namaB === 'string' && !namaB.toLowerCase().includes("nama")) {
+                                        let isFormal = !!r[7];
+                                        
+                                        let rawCandidate = excelDateToDate(isFormal ? r[1] : r[0]);
+                                        if(rawCandidate && !isNaN(new Date(rawCandidate).getTime())) lastTglRaw = rawCandidate;
+                                        
+                                        let currentUntuk = isFormal ? r[4] : r[2];
+                                        if(currentUntuk && String(currentUntuk).trim() !== "") lastUntuk = currentUntuk;
+
+                                        let currentNoDok = isFormal ? r[2] : r[1];
+                                        if(currentNoDok && String(currentNoDok).trim() !== "") lastNoDok = currentNoDok;
+
+                                        if(r[0] && String(r[0]).trim() !== "") lastNo = r[0];
+
+                                        let vol = parseFloat(isFormal ? r[5] : r[6]) || 0;
+                                        let hrg = parseFloat(isFormal ? r[8] : r[7]) || 0;
+                                        
+                                        if(vol > 0 && namaB.toLowerCase().trim() !== 'jumlah') {
+                                            newK.push({ 
+                                                no: lastNo,
+                                                tanggalRaw: formatDateIndo(lastTglRaw),
+                                                tanggal: formatDateIndo(lastTglRaw), 
+                                                nomorBon: lastNoDok || "-", 
+                                                tglBon: isFormal ? (formatDateIndo(excelDateToDate(r[3])) || "-") : "-", 
+                                                untuk: lastUntuk || "-", 
+                                                vol: vol, 
+                                                satuan: (isFormal ? r[6] : "-") || "-", 
+                                                namaBarang: namaB, 
+                                                hargaSatuan: hrg, 
+                                                total: vol * hrg, 
+                                                tglSerah: isFormal ? (formatDateIndo(excelDateToDate(r[10])) || formatDateIndo(lastTglRaw)) : formatDateIndo(lastTglRaw), 
+                                                ket: isFormal ? (r[11] || "-") : "-" 
+                                            });
+                                        }
+                                    }
+                                } else if(sheetType === "KB") {
+                                    const c1 = String(r[1]||"").toUpperCase(); const c2 = String(r[2]||"").toUpperCase();
+                                    if(c1.includes("KODE") || c2.includes("NAMA")) return;
+                                    if(r[1] && r[2]) newKB.push({ no: r[0] || (newKB.length + 1), kodeBarang: r[1] || "-", namaBarang: r[2] || "-", satuan: r[3] || "-", ket: r[4] || "-" });
+                                }
+                            });
+                            if(sheetType === "P" && newP.length > 0) isP = true;
+                            if(sheetType === "K" && newK.length > 0) isK = true;
+                            if(sheetType === "KB" && newKB.length > 0) isKB = true;
+                        });
+
+                        if(isP) { dataP = newP; localStorage.setItem('logistic_dataP', JSON.stringify(dataP)); }
+                        if(isK) { dataK = newK; localStorage.setItem('logistic_dataK', JSON.stringify(dataK)); }
+                        if(isKB) { dataKode = newKB; localStorage.setItem('logistic_dataKode', JSON.stringify(dataKode)); }
+                        
+                        renderAll(); updateDashboard(); updateNoBuktiDropdown(); 
+                        showToast("Berkas berhasil ditarik dan disinkronisasikan ke dalam sistem.", "success");
+                    } catch (err) { showToast("Sistem mendeteksi error saat membaca baris di dalam file excel tersebut: " + err.message, "error"); console.error(err); }
+                    e.target.value = "";
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        const kbFileInput = document.getElementById('excelKodeBarangInput');
+        if(kbFileInput) {
+            kbFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0]; if(!file) return;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        const cleanKB = [];
+                        rows.forEach((r, idx) => {
+                            const c1 = String(r[1]||"").toUpperCase(); const c2 = String(r[2]||"").toUpperCase();
+                            if(c1.includes("KODE") || c2.includes("NAMA")) return;
+                            if(r[1] && r[2]) {
+                                cleanKB.push({ no: r[0] || (cleanKB.length + 1), kodeBarang: r[1] || "-", namaBarang: r[2] || "-", satuan: r[3] || "-", ket: r[4] || "-" });
+                            }
+                        });
+                        if(cleanKB.length > 0) {
+                            dataKode = cleanKB; localStorage.setItem('logistic_dataKode', JSON.stringify(dataKode)); // Perbarui dataKode
+                            renderKodeBarang(); updateDashboard(); showToast("Katalog Kode Barang tersinkronisasi!", "success");
+                        } else { showToast("Tidak ada data katalog yang valid ditemukan di file Excel.", "warning"); }
+                    } catch(err) { showToast("Error membaca file: " + err.message, "error"); }
+                    e.target.value = "";
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        const pemohonInput = document.getElementById('excelPemohonInput');
+        if(pemohonInput) {
+            pemohonInput.addEventListener('change', (e) => {
+                const file = e.target.files[0]; if(!file) return;
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        let newBatch = [];
+                        let currentMaxId = daftarPemohon.length > 0 ? Math.max(...daftarPemohon.map(p => parseInt(p.id) || 0)) : 0;
+                        rows.forEach((r, idx) => {
+                            if(idx === 0 || !r[0]) return; // Lewati header atau baris kosong
+                            let nama = String(r[0] || "").trim(); // Kolom A: Nama
+                            let nip = String(r[1] || "").trim();  // Kolom B: NIP
+                            if(nama && !nama.toUpperCase().includes("NAMA")) {
+                                currentMaxId++;
+                                newBatch.push({ id: currentMaxId, nama: nama, nip: nip });
+                            }
+                        });
+                        if(newBatch.length > 0) {
+                            if(confirm(`Ditemukan ${newBatch.length} data pemohon. Tambahkan ke daftar yang sudah ada?`)) {
+                                daftarPemohon = daftarPemohon.concat(newBatch);
+                            } else { daftarPemohon = newBatch; }
+                            localStorage.setItem('logistic_pemohon_list', JSON.stringify(daftarPemohon)); // Perbarui daftarPemohon
+                            renderPemohonList(); updateAllDropdowns(); showToast("Daftar Pemohon berhasil diperbarui!", "success");
+                        } else { showToast("Tidak ada data pemohon yang valid ditemukan di file Excel.", "warning"); }
+                    } catch(err) { showToast("Terjadi kesalahan saat membaca file Excel: " + err.message, "error"); }
+                    e.target.value = "";
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+    });
+
+    // RENDER DATA
+    function renderAll() {
+        const safeNum = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+        document.getElementById('pBody').innerHTML = dataP.map(i => `<tr><td class="font-medium">${i.no || '-'}</td><td class="font-medium">${i.tanggal || '-'}</td><td>${i.dari || '-'}</td><td>${i.spk || '-'}</td><td>${i.nomorDok || '-'}</td><td>${i.tglDok || '-'}</td><td style="text-align:center" class="font-medium">${safeNum(i.vol)}</td><td style="text-align:center" class="font-medium">${i.satuan || ''}</td><td>${i.namaBarang || ''}</td><td style="text-align:right" class="font-medium">${safeNum(i.hargaSatuan).toLocaleString('id-ID')}</td><td style="text-align:right; font-weight:bold;">${(safeNum(i.vol)*safeNum(i.hargaSatuan)).toLocaleString('id-ID')}</td><td>${i.bukti || '-'}</td><td>${i.ket || '-'}</td></tr>`).join('');
+        document.getElementById('kBody').innerHTML = dataK.map(i => `<tr><td class="font-medium">${i.no || '-'}</td><td class="font-medium">${i.tanggal || '-'}</td><td>${i.nomorBon || '-'}</td><td>${i.tglBon || '-'}</td><td>${i.untuk || '-'}</td><td style="text-align:center" class="font-medium">${safeNum(i.vol)}</td><td style="text-align:center" class="font-medium">${i.satuan || ''}</td><td>${i.namaBarang || ''}</td><td style="text-align:right" class="font-medium">${safeNum(i.hargaSatuan).toLocaleString('id-ID')}</td><td style="text-align:right; font-weight:bold;">${(safeNum(i.vol)*safeNum(i.hargaSatuan)).toLocaleString('id-ID')}</td><td>${i.tglSerah || '-'}</td><td>${i.ket || '-'}</td></tr>`).join('');
+        renderStok();
+    }
+
+    function renderStok() {
+        const stok = {};
+        dataP.forEach(d => { 
+            const kb = cariKodeBarang(d.namaBarang);
+            const key = kb + "|||" + d.namaBarang;
+            if(!stok[key]) stok[key] = { kb: kb, nama: d.namaBarang, in:0, out:0, sat:d.satuan, h:d.hargaSatuan }; 
+            stok[key].in += parseFloat(d.vol)||0; 
+        });
+        dataK.forEach(d => { 
+            const kb = cariKodeBarang(d.namaBarang);
+            const key = kb + "|||" + d.namaBarang;
+            if(!stok[key]) stok[key] = { kb: kb, nama: d.namaBarang, in:0, out:0, sat:d.satuan, h:d.hargaSatuan }; 
+            stok[key].out += parseFloat(d.vol)||0; 
+        });
+        
+        document.getElementById('sBody').innerHTML = Object.values(stok).map((s, idx) => {
+            const sisa = s.in - s.out;
+            const isCritical = sisa <= 5;
+            const rowClass = isCritical ? (sisa === 0 ? 'bg-red-50' : 'bg-orange-50') : '';
+            return `<tr class="${rowClass} transition-colors">
+                <td style="text-align:center">${idx+1}</td>
+                <td class="font-bold text-blue-600" style="text-align:center">${s.kb}</td>
+                <td class="font-medium ${isCritical ? 'text-red-700 font-black' : ''}">${s.nama} ${isCritical ? '⚠️' : ''}</td>
+                <td style="text-align:center">${s.sat}</td>
+                <td style="text-align:center">${s.in}</td>
+                <td style="text-align:center">${s.out}</td>
+                <td class="font-bold ${isCritical ? 'text-red-600' : 'text-blue-600'}" style="text-align:center">${sisa}</td>
+                <td style="text-align:right">${(s.h||0).toLocaleString('id-ID')}</td>
+                <td class="font-bold" style="text-align:right">${(sisa*s.h).toLocaleString('id-ID')}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    // TABS & FORMAL DOCS GENERATION
+    function switchTab(mode) {
+        const views = ['penerimaanView','pengeluaranView','stokView','npbView','spbView','sppbView'];
+        const tabs = ['tabPenerimaan','tabPengeluaran','tabStok','tabNpb','tabSpb','tabSppb'];
+        views.forEach(v => { const el = document.getElementById(v); if(el) el.classList.add('hidden'); }); // Sembunyikan semua view
+        tabs.forEach(t => { const el = document.getElementById(t); if (el) el.className = "px-5 py-3 text-[10px] text-slate-500 font-black uppercase whitespace-nowrap tracking-widest"; });
+        
+        document.getElementById(mode + 'View')?.classList.remove('hidden');
+        const activeTab = document.getElementById('tab' + mode.charAt(0).toUpperCase() + mode.slice(1));
+        if (activeTab) activeTab.className = "px-6 py-3 text-[10px] tab-active font-black uppercase whitespace-nowrap tracking-widest transition-all";
+        
+        if (['npb', 'spb', 'sppb'].includes(mode)) {
+            document.getElementById('documentFilter').classList.remove('hidden');
+            updateNoBuktiDropdown();
+            updateAllDropdowns(); // Tambahkan ini untuk mengisi dropdown pemohon
+            renderFormalDocs();
+        } else {
+            document.getElementById('documentFilter').classList.add('hidden');
+        }
+    }
+
+    function updateNoBuktiDropdown() {
+        const select = document.getElementById('selectNoBuktiGrup');
+        const uniqueNos = [...new Set(dataK.map(item => item.no))].filter(n => n && String(n).trim() !== '').sort((a, b) => parseInt(a) - parseInt(b)); // Urutkan nomor bukti
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">-- Pilih No. Bukti Pengeluaran --</option>' + uniqueNos.map(n => `<option value="${n}">No. Bukti: ${n}</option>`).join('');
+        if(currentVal) select.value = currentVal;
+    }
+
+    function updateDocumentGroup() {
+        renderFormalDocs();
+    }
+
+    function renderFormalDocs() {
+        const selectedNo = document.getElementById('selectNoBuktiGrup').value;
+        
+        ['npb', 'spb', 'sppb'].forEach(type => {
+            const container = document.getElementById(type + 'View');
+            container.innerHTML = "";
+
+            if(!selectedNo) { // Jika tidak ada nomor bukti yang dipilih
+                container.innerHTML = `<div class="a4-document flex items-center justify-center"><p class="text-slate-500 italic text-sm">Silakan pilih Nomor Bukti pengeluaran pada filter di atas.</p></div>`;
+                return;
+            }
+
+            const allFilteredData = dataK.filter(item => String(item.no) === String(selectedNo))
+                .sort((a, b) => (parseFloat(a.no) || 0) - (parseFloat(b.no) || 0));
+
+            const normalItems = [];
+            const magazineGroups = {};
+
+            allFilteredData.forEach(item => {
+                const nama = (item.namaBarang || '').toUpperCase();
+                if (nama.includes('MAJALAH')) {
+                    if (!magazineGroups[item.namaBarang]) magazineGroups[item.namaBarang] = [];
+                    magazineGroups[item.namaBarang].push(item);
+                } else {
+                    normalItems.push(item);
+                }
+            });
+
+            let fullHtml = "";
+            if (normalItems.length > 0) {
+                fullHtml += buildDocumentHTML(type, selectedNo, normalItems);
+            }
+            Object.keys(magazineGroups).forEach((title) => {
+                fullHtml += buildDocumentHTML(type, selectedNo, magazineGroups[title]);
+            });
+
+            container.innerHTML = fullHtml;
+        });
+
+        injectKop(); 
+        applyFixedProfile();
+        applySelectedPemohon(document.getElementById('selectPemohonGrup').value); // Pindahkan ke sini
+    }
+
+    function buildDocumentHTML(type, noBukti, items) {
+        let targetDate;
+        if (items.length > 0 && items[0].tanggalRaw) {
+            const dateStr = items[0].tanggalRaw; // e.g., "30 Mei 2026"
+            const parts = dateStr.split(" ");
+            if (parts.length === 3) {
+                const day = parseInt(parts[0], 10);
+                const monthIndex = MONTHS_ID.findIndex(m => m.toLowerCase() === parts[1].toLowerCase());
+                const year = parseInt(parts[2], 10);
+                if (!isNaN(day) && monthIndex > -1 && !isNaN(year)) {
+                    targetDate = new Date(year, monthIndex, day);
+                }
+            }
+        }
+        if (!targetDate || isNaN(targetDate.getTime())) targetDate = new Date(); // Fallback to current date
+        const tglDoc = formatDateIndo(targetDate);
+        const tglSPB = formatDateIndo(new Date(targetDate.getTime() - 86400000)); 
+        const tglSerah = items.length > 0 && items[0].tglSerah && items[0].tglSerah !== "-" ? items[0].tglSerah : tglDoc;
+        const docNoStr = generateDocNumber(type, targetDate, noBukti);
+
+        let tableBody = "";
+        
+        // Memori Rowspan untuk Automerge Cell
+        let spans = {
+            nama: 0,
+            keperluan: 0,
+            keterangan: 0
+        };
+
+        items.forEach((item, i) => {
+            const normalize = (str) => String(str || '').replace(/\s+/g, ' ').toLowerCase().trim();
+            const namaCari = normalize(item.namaBarang);
+            const matchP = dataP.find(p => normalize(p.namaBarang) === namaCari);
+            
+            const sisa = getStokSisa(item.namaBarang); 
+            
+            // Format ulang agar string strip kosong
+            let keperluan = item.ket || '';
+            if(keperluan.trim() === '-') keperluan = '';
+            
+            let keterangan = matchP ? (matchP.ket || '') : '';
+            if(keterangan.trim() === '-') keterangan = '';
+
+            let tdKeperluan = ""; let tdKeterangan = ""; let tdNama = "";
+
+            // Otomatis menggabungkan kolom Spesifikasi dan Nama Barang ke bawah (Vertikal)
+            if (spans.nama === 0) {
+                for (let j = i; j < items.length; j++) {
+                    if (normalize(items[j].namaBarang) === namaCari) spans.nama++;
+                    else break;
+                }
+                
+                const kodeBarang = cariKodeBarang(item.namaBarang);
+                
+                if (type === 'npb') {
+                    tdNama = `<td rowspan="${spans.nama}" style="vertical-align: middle; text-align: left; font-medium;">${item.namaBarang}</td>`;
+                } else if (type === 'spb') {
+                    tdNama = `<td rowspan="${spans.nama}" style="vertical-align: middle; text-align: center; font-weight: 600;">${kodeBarang}</td>
+                              <td rowspan="${spans.nama}" style="vertical-align: middle; text-align: left;">${item.namaBarang}</td>
+                              <td rowspan="${spans.nama}" style="vertical-align: middle; text-align: center;">${item.nusp || '-'}</td>`;
+                } else if (type === 'sppb') {
+                    tdNama = `<td rowspan="${spans.nama}" style="vertical-align: middle; text-align: center; font-weight: 600;">${kodeBarang}</td>
+                              <td rowspan="${spans.nama}" style="vertical-align: middle; text-align: left;">${item.namaBarang}</td>
+                              <td rowspan="${spans.nama}" style="vertical-align: middle; text-align: left; font-medium;">${item.namaBarang}</td>`;
+                }
+            }
+
+            // Otomatis menggabungkan kolom Keperluan tanpa strip (-)
+            if (spans.keperluan === 0) {
+                for (let j = i; j < items.length; j++) {
+                    let jKet = items[j].ket || '';
+                    if(jKet.trim() === '-') jKet = '';
+                    
+                    if (jKet === keperluan) spans.keperluan++;
+                    else break;
+                }
+                tdKeperluan = `<td rowspan="${spans.keperluan}" style="vertical-align: middle; text-align: center; font-medium;">${keperluan}</td>`;
+            }
+
+            // Otomatis menggabungkan kolom Keterangan tanpa strip (-)
+            if (spans.keterangan === 0) {
+                for (let j = i; j < items.length; j++) {
+                    const matchJ = dataP.find(p => normalize(p.namaBarang) === normalize(items[j].namaBarang));
+                    let jKet = matchJ ? (matchJ.ket || '') : '';
+                    if(jKet.trim() === '-') jKet = '';
+                    
+                    if (jKet === keterangan) spans.keterangan++;
+                    else break;
+                }
+                tdKeterangan = `<td rowspan="${spans.keterangan}" style="vertical-align: middle; text-align: center; font-medium;">${keterangan}</td>`;
+            }
+
+            // Penulisan Baris
+            let tds = `<td style="text-align:center">${i+1}</td>`;
+            
+            if (type === 'npb') {
+                tds += `${tdNama}
+                        <td style="text-align:center">${item.vol}</td>
+                        <td style="text-align:center">${item.satuan}</td>
+                        ${tdKeperluan}
+                        ${tdKeterangan}`;
+            } else if (type === 'spb') {
+                tds += `${tdNama}
+                        <td style="text-align:center">${item.vol}</td>
+                        <td style="text-align:center">${item.satuan}</td>
+                        <td style="text-align:center; font-weight:bold;">${sisa}</td>
+                        <td style="text-align:center">${item.satuan}</td>
+                        <td style="text-align:center">${item.vol}</td>
+                        <td style="text-align:center">${item.satuan}</td>
+                        ${tdKeperluan}
+                        ${tdKeterangan}`;
+            } else if (type === 'sppb') {
+                tds += `${tdNama}
+                        <td style="text-align:center">${item.vol}</td>
+                        <td style="text-align:center">${item.satuan}</td>
+                        ${tdKeperluan}`;
+            }
+
+            tableBody += `<tr>${tds}</tr>`;
+
+            if (spans.nama > 0) spans.nama--;
+            if (spans.keperluan > 0) spans.keperluan--;
+            if (spans.keterangan > 0) spans.keterangan--;
+        });
+
+        if (type === 'npb') {
+            return `
+            <div class="a4-document">
+                <div style="text-align: right; font-weight: bold; font-size: 10pt;">FORMAT II.I.6</div>
+                <div class="kop-placeholder"></div>
+                <div class="doc-title">NOTA PERMINTAAN BARANG</div>
+                <div class="doc-subtitle">Nomor : ${docNoStr}</div>
+                <div style="margin-top: 20px; font-size: 11pt; display: flex;">
+                    <div style="width: 150px;">Pihak Yang meminta</div><div>: <span class="sig-pemohon-nama">..........................................</span></div>
+                </div>
+                <table class="formal-table" style="margin-top: 15px;">
+                    <thead><tr><th width="40">No<br></th><th>Spesifikasi<br>Nama Barang<br></th><th width="90">Jumlah<br></th><th width="90">Satuan<br>Barang<br></th><th width="120">Keperluan<br></th><th width="120">Keterangan<br></th></tr></thead>
+                    <tbody>${tableBody}</tbody>
+                </table>
+                <div class="signature-section"><div class="sig-grid">
+                    <div><p>Mengetahui,</p><p>Kepala SDN 1 Cempaka</p><div class="sig-box"></div><p class="font-bold underline sig-kepsek-nama">NAMA KEPALA SEKOLAH</p><p>NIP. <span class="sig-kepsek-nip">..........................................</span></p></div>
+                    <div><p>Warunggunung, ${tglDoc}</p><p>Pengurus Barang,</p><div class="sig-box"></div><p class="font-bold underline sig-pengurus-nama">Pengurus Barang</p><p>NIP. <span class="sig-pengurus-nip">..........................................</span></p></div>
+                </div></div>
+            </div>`;
+        } else if (type === 'spb') {
+            return `
+            <div class="a4-document">
+                <div style="text-align: right; font-weight: bold; font-size: 10pt;">FORMAT II.I.7</div>
+                <div class="kop-placeholder"></div>
+                <div class="doc-title">SURAT PERMINTAAN BARANG (SPB)</div>
+                <div style="margin-top: 15px; font-size: 11pt;"><p>Dasar Permintaan :</p>
+                    <table style="border:none; width:100%; margin-top:5px; font-size: 11pt;">
+                        <tr><td width="20" style="border:none !important; padding:2px !important;">a.</td><td width="160" style="border:none !important; padding:2px !important;">Nomor</td><td style="border:none !important; padding:2px !important;">: ${docNoStr}</td></tr>
+                        <tr><td style="border:none !important; padding:2px !important;">b.</td><td style="border:none !important; padding:2px !important;">Tanggal</td><td style="border:none !important; padding:2px !important;">: ${tglSPB}</td></tr>
+                        <tr><td style="border:none !important; padding:2px !important;">c.</td><td style="border:none !important; padding:2px !important;">Pihak yang meminta</td><td style="border:none !important; padding:2px !important;">: <span class="sig-pemohon-nama">..........................................</span></td></tr>
+                    </table>
+                </div>
+                <table class="formal-table" style="margin-top: 15px; font-size: 8pt !important;">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" width="25">No.<br></th>
+                            <th rowspan="2" width="75">Kode<br>Barang<br></th>
+                            <th rowspan="2">Spesifikasi<br>Nama Barang<br></th>
+                            <th rowspan="2" width="60">NUSP<br></th>
+                            <th colspan="2">Pengajuan Permintaan</th>
+                            <th colspan="2">Informasi Sisa Barang<br>Persediaan</th>
+                            <th colspan="2">Usulan Pengajuan<br>Persetujuan</th>
+                            <th rowspan="2" width="65">Keperluan<br></th>
+                            <th rowspan="2" width="60">Ket.<br></th>
+                        </tr>
+                        <tr>
+                            <th width="35">Jumlah<br></th>
+                            <th width="40">Satuan<br></th>
+                            <th width="35">Jumlah<br></th>
+                            <th width="40">Satuan<br></th>
+                            <th width="35">Jumlah<br></th>
+                            <th width="40">Satuan<br></th>
+                        </tr>
+                    </thead>
+                    <tbody>${tableBody}</tbody>
+                </table>
+                <div class="signature-section"><div class="sig-grid">
+                    <div><p>Mengetahui,</p><p>Kepala SDN 1 Cempaka</p><div class="sig-box"></div><p class="font-bold underline sig-kepsek-nama">NAMA KEPALA SEKOLAH</p><p>NIP. <span class="sig-kepsek-nip">..........................................</span></p></div>
+                    <div><p>&nbsp;</p><p>Pemohon,</p><div class="sig-box"></div><p class="font-bold underline sig-pemohon-nama">Pemohon</p><p>NIP. <span class="sig-pemohon-nip">..........................................</span></p></div>
+                </div></div>
+            </div>`;
+        } else if (type === 'sppb') {
+            return `
+            <div class="a4-document">
+                <div style="text-align: right; font-weight: bold; font-size: 10pt;">FORMAT II.I.8</div>
+                <div class="kop-placeholder"></div>
+                <div class="doc-title">SURAT PERINTAH PENYALURAN BARANG (SPPB)</div>
+                <div style="margin-top: 15px; font-size: 11pt;"><p>Dasar penyaluran pengeluaran barang :</p>
+                    <table style="border:none; width:100%; margin-top:5px; font-size: 11pt;">
+                        <tr><td width="20" style="border:none !important; padding:2px !important;">a.</td><td width="160" style="border:none !important; padding:2px !important;">Nomor</td><td style="border:none !important; padding:2px !important;">: ${docNoStr}</td></tr>
+                        <tr><td style="border:none !important; padding:2px !important;">b.</td><td style="border:none !important; padding:2px !important;">Tanggal</td><td style="border:none !important; padding:2px !important;">: ${tglSPB}</td></tr>
+                        <tr><td style="border:none !important; padding:2px !important;">c.</td><td style="border:none !important; padding:2px !important;">Pihak yang meminta</td><td style="border:none !important; padding:2px !important;">: <span class="sig-pemohon-nama">(..........................................)</span></td></tr>
+                    </table>
+                </div>
+                <table class="formal-table" style="margin-top: 15px;">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" width="40">No.<br></th>
+                            <th rowspan="2" width="100">Kode Barang<br></th>
+                            <th rowspan="2">Nama Barang<br></th>
+                            <th rowspan="2">Spesifikasi<br>Nama Barang<br></th>
+                            <th colspan="2">Persetujuan Pengeluaran</th>
+                            <th rowspan="2" width="100">Ket<br></th>
+                        </tr>
+                        <tr>
+                            <th width="70">Jumlah<br></th>
+                            <th width="80">Satuan<br>Barang<br></th>
+                        </tr>
+                    </thead>
+                    <tbody>${tableBody}</tbody>
+                </table>
+                <div class="signature-section"><div class="sig-grid">
+                    <div><p>Mengetahui,</p><p>Kepala SDN 1 Cempaka</p><div class="sig-box"></div><p class="font-bold underline sig-kepsek-nama">NAMA KEPALA SEKOLAH</p><p>NIP. <span class="sig-kepsek-nip">..........................................</span></p></div>
+                    <div><p>Warunggunung, ${tglSerah}</p><p>Pengurus Barang,</p><div class="sig-box"></div><p class="font-bold underline sig-pengurus-nama">NAMA PENGURUS</p><p>NIP. <span class="sig-pengurus-nip">..........................................</span></p></div>
+                </div></div>
+            </div>`;
+        }
+    }
+
+    // INISIALISASI
+    window.onload = () => {
+        // Otomatis deteksi URL jika berjalan di Google Content (Web App)
+        let savedUrl = localStorage.getItem('logistic_cloud_url') || "";
+        if (!savedUrl && window.location.hostname.includes("googleusercontent.com")) {
+            savedUrl = window.location.href.split('?')[0].split('#')[0];
+            localStorage.setItem('logistic_cloud_url', savedUrl);
+        }
+        document.getElementById('scriptUrl').value = savedUrl;
+
+        dataP = JSON.parse(localStorage.getItem('logistic_dataP') || '[]');
+        dataK = JSON.parse(localStorage.getItem('logistic_dataK') || '[]');
+        dataKode = JSON.parse(localStorage.getItem('logistic_dataKode') || '[]');
+        daftarPemohon = JSON.parse(localStorage.getItem('logistic_pemohon_list') || '[]');
+        
+        renderAll();
+        updateNoBuktiDropdown();
+        renderPemohonList();
+        updateAllDropdowns(); // Tambahkan panggilan ini untuk memperbarui dropdown pemohon
+        loadLogos(); // Memastikan logo muncul otomatis saat halaman dimuat
+        applyFixedProfile();
+    };
+</script>
+</body>
+</html>

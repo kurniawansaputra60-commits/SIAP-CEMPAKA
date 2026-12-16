@@ -1,0 +1,6 @@
+{
+  "name": "SIAP SDN 1 Cempaka",
+  "description": "Sistem Informasi Aplikasi Persediaan dan Logistik Sekolah terintegrasi untuk manajemen penerimaan, pengeluaran, stok barang, dokumen resmi A4 (NPB, SPB, SPPB), label barcode, dan sinkronisasi cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,234 @@
+/**
+ * GOOGLE APPS SCRIPT FOR SIAP SDN 1 CEMPAKA
+ * Fungsi: Sinkronisasi data antara aplikasi HTML dan Spreadsheet
+ */
+
+const SS = SpreadsheetApp.getActiveSpreadsheet();
+const LOCK_TIMEOUT = 30000; // 30 seconds timeout for lock
+
+function doGet(e) {
+  const action = e.parameter.action;
+
+  if (!action) {
+    // Error handling for the main Index.html file
+    Logger.log("doGet: No action specified, attempting to serve Index.html");
+    try {
+      return HtmlService.createTemplateFromFile('Index').evaluate()
+        .setTitle('Sistem Logistik SDN 1 Cempaka')
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    } catch (err) {
+      return ContentService.createTextOutput("Error Aplikasi: " + err.message + ". Pastikan file HTML bernama 'Index' tersedia di sidebar kiri editor Apps Script.");
+    } 
+    finally {
+      Logger.log("doGet: Finished serving Index.html or encountered error.");
+    }
+  }
+  
+  if (action === 'get') { // No lock needed for read operations
+    try {
+      const data = {
+        p: getSheetData("Penerimaan"),
+        k: getSheetData("Pengeluaran"),
+        kode: getSheetData("KodeBarang"),
+        pemohon: getSheetData("Pemohon"),
+        profil: getProfilData(),
+        barcodes: getSheetData("DataBarcode")
+      };
+      return ContentService.createTextOutput(JSON.stringify({status: 'success', data: data}))
+        .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({status: 'error', message: err.message}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  if (action === 'login') {
+    Logger.log("doGet: Serving login.html");
+    try {
+      return HtmlService.createTemplateFromFile('login').evaluate()
+        .setTitle('Login - SIAP SDN 1 Cempaka')
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    } catch (err) {
+      return ContentService.createTextOutput("Error: File HTML 'login' tidak ditemukan.");
+    }
+    finally {
+      Logger.log("doGet: Finished serving login.html or encountered error.");
+    }
+  }
+
+  if (action === 'barcodeGenerator') {
+    try {
+      return HtmlService.createTemplateFromFile('BarcodeGenerator').evaluate()
+        .setTitle('Generator Barcode SIAP Sekolah')
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    } catch (err) {
+      return ContentService.createTextOutput("Error: File HTML dengan nama 'BarcodeGenerator' tidak ditemukan di sidebar editor Apps Script. Pastikan Anda telah membuat file HTML baru dengan nama tersebut.");
+    }
+    finally {
+      Logger.log("doGet: Finished serving BarcodeGenerator.html or encountered error.");
+    }
+  }
+
+  if (action === 'statistik') {
+    try {
+      return HtmlService.createTemplateFromFile('Dashboard').evaluate()
+        .setTitle('Dashboard Statistik SIAP')
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    } catch (err) {
+      return ContentService.createTextOutput("Error: File HTML 'Dashboard' tidak ditemukan di sidebar Apps Script.");
+    }
+    finally {
+      Logger.log("doGet: Finished serving Dashboard.html or encountered error.");
+    }
+  }
+}
+
+// Fungsi pembantu untuk menyisipkan file HTML ke dalam template
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+function getBarcodeGeneratorUrl() {
+  return ScriptApp.getService().getUrl() + '?action=barcodeGenerator';
+}
+
+function getStatistikUrl() {
+  return ScriptApp.getService().getUrl() + '?action=statistik';
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  var acquired = false;
+  try {
+    // Wait for up to 30 seconds to acquire the lock.
+    acquired = lock.tryLock(LOCK_TIMEOUT);
+    if (!acquired) {
+      Logger.log("doPost: Could not acquire lock within " + LOCK_TIMEOUT / 1000 + " seconds.");
+      return ContentService.createTextOutput(JSON.stringify({status: 'error', message: 'Sistem sedang sibuk. Silakan coba lagi sebentar.'}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const body = JSON.parse(e.postData.contents);
+    const action = body.action;
+    
+    if (action === 'backup') {
+      const data = body.data;
+      Logger.log("doPost: Starting backup operation.");
+      updateSheet("Penerimaan", data.p, ["no", "tanggalRaw", "tanggal", "dari", "spk", "nomorDok", "tglDok", "vol", "satuan", "namaBarang", "hargaSatuan", "total", "bukti", "ket"]); // Perbaiki header untuk penerimaan
+      updateSheet("Pengeluaran", data.k, ["no", "tanggalRaw", "tanggal", "nomorBon", "tglBon", "untuk", "vol", "satuan", "namaBarang", "hargaSatuan", "total", "tglSerah", "ket"]);
+      updateSheet("KodeBarang", data.kode, ["no", "kodeBarang", "namaBarang", "satuan", "ket"]);
+      updateSheet("Pemohon", data.pemohon, ["id", "nama", "nip"]); // Pastikan data pemohon disimpan
+      updateProfilSheet(data.profil);
+      updateSheet("DataBarcode", data.barcodes, ["name", "code", "type"]);
+      Logger.log("doPost: Main data sheets updated.");
+
+      updateSheet("NPB", data.npb, ["noBukti", "noDokumen", "no", "nama", "vol", "sat", "ket", "info"]);
+      updateSheet("SPB", data.spb, ["noBukti", "noDokumen", "no", "kode", "nama", "nusp", "volM", "satM", "sisa", "satS", "volS", "satS", "ket", "info"]);
+      updateSheet("SPPB", data.sppb, ["noBukti", "noDokumen", "no", "kode", "nama", "spek", "vol", "sat", "ket"]);
+      Logger.log("doPost: Document sheets updated.");
+
+      return ContentService.createTextOutput(JSON.stringify({status: 'success'}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch (err) {
+    Logger.log("doPost: Error during backup operation: " + err.message + " Stack: " + err.stack);
+    return ContentService.createTextOutput(JSON.stringify({status: 'error', message: err.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    // releaseLock() will simply do nothing if the lock was not acquired.
+    if (acquired) {
+      lock.releaseLock();
+    }
+  }
+}
+
+// --- HELPER FUNCTIONS ---
+
+function getSheetData(sheetName) {
+  const sheet = SS.getSheetByName(sheetName);
+  if (!sheet) return [];
+  try {
+    const rows = sheet.getDataRange().getValues();
+    if (rows.length === 0) return []; // Handle empty sheet
+    const headers = rows.shift();
+    const tz = Session.getScriptTimeZone();
+    return rows.map(row => {
+      let obj = {};
+      headers.forEach((h, i) => { 
+        let val = row[i];
+        // Konversi objek tanggal ke string yyyy-MM-dd agar tidak terkena bug timezone ISO (T17:00...)
+        if (val instanceof Date) {
+          val = Utilities.formatDate(val, tz, "yyyy-MM-dd");
+        }
+        obj[h] = val; 
+      });
+      return obj;
+    });
+  } catch (err) {
+    Logger.log("getSheetData: Error reading sheet '" + sheetName + "': " + err.message);
+    return []; // Return empty array on error
+  }
+}
+
+function getProfilData() {
+  const sheet = SS.getSheetByName("Profil");
+  if (!sheet) return {};
+  const data = sheet.getDataRange().getValues();
+  let profil = {};
+  try {
+    data.forEach(row => { profil[row[0]] = row[1]; });
+  } catch (err) {
+    Logger.log("getProfilData: Error processing profile data: " + err.message);
+  }
+  return profil;
+}
+
+function updateSheet(sheetName, data, headers) {
+  let sheet = SS.getSheetByName(sheetName);
+  if (!sheet) sheet = SS.insertSheet(sheetName);
+  try {
+    sheet.clear();
+    sheet.appendRow(headers);
+    if (data && data.length > 0) {
+      const rows = data.map(item => headers.map(h => item[h] || ""));
+      
+      // Menerapkan format secara dinamis
+      headers.forEach((header, i) => {
+        let format = null;
+        if (["no", "noBukti", "id"].includes(header)) format = "0";
+        else if (["hargaSatuan", "total", "nilaiAset", "Jumlah"].includes(header)) format = "#,##0";
+        else if (["vol", "volM", "volS", "sisa", "totalMasuk", "totalKeluar", "sisaStok"].includes(header)) format = "0.##";
+        
+        if (format) {
+          // Apply format to the entire column for consistency, starting from the second row
+          sheet.getRange(2, i + 1, rows.length, 1).setNumberFormat(format);
+        }
+      });
+
+      sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+    }
+    Logger.log("updateSheet: Sheet '" + sheetName + "' updated successfully.");
+  } catch (err) {
+    Logger.log("updateSheet: Error updating sheet '" + sheetName + "': " + err.message);
+  }
+}
+
+function updateProfilSheet(profil) {
+  let sheet = SS.getSheetByName("Profil");
+  if (!sheet) sheet = SS.insertSheet("Profil");
+  try {
+    sheet.clear();
+    if (!profil) return;
+    const rows = Object.keys(profil).map(key => {
+      let val = profil[key] || "";
+      // Proteksi: Potong jika string melebihi limit sel Google Sheets (50.000 karakter)
+      if (typeof val === 'string' && val.length > 49990) val = val.substring(0, 49990);
+      return [key, val];
+    });
+    if (rows.length > 0) sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+    Logger.log("updateProfilSheet: Profile sheet updated successfully.");
+  } catch (err) {
+    Logger.log("updateProfilSheet: Error updating profile sheet: " + err.message);
+  }
+}
